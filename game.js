@@ -515,7 +515,12 @@ function drawInclinometer(unit) {
   context.font = `600 ${Math.max(8, unit * 8)}px system-ui, sans-serif`;
   context.fillText(`LOAD  ${Math.round(gameState.loadProgress * 100)}%`, panelX + unit * 11, panelY + unit * 48);
   context.textAlign = "right";
-  context.fillText(`GRADE  ${Math.abs(gameState.loadGrade).toFixed(0)}°`, panelX + panelWidth - unit * 11, panelY + unit * 48);
+  const gradeLabel = gameState.isTipped
+    ? "PRESS R TO RETRY"
+    : gameState.isComplete
+      ? "LOAD SECURED"
+      : `GRADE  ${Math.abs(gameState.loadGrade).toFixed(0)}°`;
+  context.fillText(gradeLabel, panelX + panelWidth - unit * 11, panelY + unit * 48);
 
   const progressX = panelX + unit * 11;
   const progressY = panelY + unit * 55;
@@ -625,13 +630,6 @@ function drawInclinometer(unit) {
     context.fillText(button.label, button.x + button.width / 2, button.y + button.height / 2);
   }
 
-  if (gameState.isTipped || gameState.isComplete) {
-    context.fillStyle = gameState.isTipped ? "#ffb3a0" : "#b4e0b7";
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    context.font = `800 ${Math.max(9, unit * 10)}px system-ui, sans-serif`;
-    context.fillText(gameState.isTipped ? "LOAD TIPPED — PRESS R TO RETRY" : "GRADE COMPLETE — LOAD SECURED", centerX, panelY + unit * 83);
-  }
 }
 
 function render() {
