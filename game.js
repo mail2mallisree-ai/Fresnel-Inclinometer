@@ -767,7 +767,7 @@ function drawSeaFogBands() {
 
   const progress = 1 - gameState.fogChallengeTimer / FOG_CHALLENGE_DURATION;
   const bandWidth = gameState.width * 0.1;
-  const leadingX = progress * (gameState.width + bandWidth * 2) - bandWidth;
+  const leadingX = progress * (gameState.width + bandWidth) + bandWidth * 0.5;
   context.save();
 
   for (let band = 0; band < 3; band += 1) {
@@ -1001,16 +1001,16 @@ function drawInclinometer(unit) {
           ? "FOG ALIGN"
           : gameState.level === 2 && gameState.windActive
             ? "WIND GUST"
-        : gameState.isUnbalanced
-          ? "LOAD SHIFT"
-          : "LOAD SAFE";
+            : gameState.isUnbalanced
+              ? "LOAD SHIFT"
+              : "LOAD SAFE";
   const statusWidth = unit * 90;
   const statusX = panelX + panelWidth - statusWidth - unit * 9;
   context.fillStyle = gameState.isTipped
     ? "#d45d4d"
     : gameState.isTippingRisk
       ? "#d78d4d"
-      : gameState.level === 2 && gameState.windActive
+      : gameState.level === 2 && (gameState.windActive || gameState.fogChallengeActive)
         ? "#528d89"
         : gameState.isComplete || !gameState.isUnbalanced
           ? "#6fb789"
@@ -1050,8 +1050,8 @@ function drawInclinometer(unit) {
     : gameState.level === 2 && gameState.fogChallengeActive
       ? `FOG ALIGN ${Math.ceil(gameState.fogChallengeTimer)}s  ·  METER ${gameState.fogOverwhelm}/${FOG_OVERWHELM_LIMIT}`
       : gameState.level === 2
-      ? `${gameState.windActive ? `GUST ${gameState.windDirection > 0 ? "→" : "←"}` : "WIND WATCH"}  ·  TOKENS ${gameState.tokensCollected}/${gameState.tokens.length}`
-      : `LOAD  ${Math.round(gameState.loadProgress * 100)}%  •  DRAG BOBS`;
+        ? `${gameState.windActive ? `GUST ${gameState.windDirection > 0 ? "→" : "←"}` : "WIND WATCH"}  ·  TOKENS ${gameState.tokensCollected}/${gameState.tokens.length}`
+        : `LOAD  ${Math.round(gameState.loadProgress * 100)}%  •  DRAG BOBS`;
   context.fillText(panelMessage, panelX + unit * 11, panelY + unit * 48);
   context.textAlign = "right";
   const gradeLabel = gameState.isTipped
