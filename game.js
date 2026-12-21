@@ -174,7 +174,9 @@ function collectToken(token) {
 
 function update(deltaTime) {
   gameState.elapsedTime += deltaTime;
-  gameState.levelTime += deltaTime;
+  if (!gameState.isComplete && !gameState.isTipped) {
+    gameState.levelTime += deltaTime;
+  }
   gameState.frameCount += 1;
 
   if (!gameState.isTipped && !gameState.isComplete && gameState.loadDirection !== 0) {
@@ -259,9 +261,11 @@ function moveNode(index, requestedPosition) {
   const maxPosition = 0.86;
   const minGap = 0.14;
   const position = Math.max(minPosition, Math.min(maxPosition, requestedPosition));
-  const otherPosition = gameState.bobPositions[index === 0 ? 1 : 0];
 
-  if (Math.abs(position - otherPosition) < minGap) {
+  const overlapsNode = gameState.bobPositions.some((otherPosition, otherIndex) =>
+    otherIndex !== index && Math.abs(position - otherPosition) < minGap
+  );
+  if (overlapsNode) {
     showInteractionFeedback("NODES MUST STAY APART", "error");
     return false;
   }
@@ -278,12 +282,13 @@ function moveNode(index, requestedPosition) {
 }
 
 function getRoutePosition(progress) {
+  const route = getActiveRoute();
   const routeLengths = [];
   let totalLength = 0;
 
-  for (let index = 0; index < SWITCHBACK_ROUTE.length - 1; index += 1) {
-    const start = SWITCHBACK_ROUTE[index];
-    const end = SWITCHBACK_ROUTE[index + 1];
+  for (let index = 0; index < route.length - 1; index += 1) {
+    const start = route[index];
+    const end = route[index + 1];
     const dx = (end[0] - start[0]) * gameState.width;
     const dy = (end[1] - start[1]) * gameState.height;
     const length = Math.hypot(dx, dy);
@@ -293,8 +298,8 @@ function getRoutePosition(progress) {
 
   let remaining = Math.max(0, Math.min(1, progress)) * totalLength;
   for (let index = 0; index < routeLengths.length; index += 1) {
-    const start = SWITCHBACK_ROUTE[index];
-    const end = SWITCHBACK_ROUTE[index + 1];
+    const start = route[index];
+    const end = route[index + 1];
     const length = routeLengths[index];
     if (remaining <= length || index === routeLengths.length - 1) {
       const ratio = length === 0 ? 0 : Math.min(1, remaining / length);
@@ -315,9 +320,10 @@ function getRoutePosition(progress) {
 }
 
 function getUpcomingGrade(segmentIndex) {
-  for (let index = segmentIndex + 1; index < SWITCHBACK_ROUTE.length - 1; index += 1) {
-    const start = SWITCHBACK_ROUTE[index];
-    const end = SWITCHBACK_ROUTE[index + 1];
+  const route = getActiveRoute();
+  for (let index = segmentIndex + 1; index < route.length - 1; index += 1) {
+    const start = route[index];
+    const end = route[index + 1];
     const dx = (end[0] - start[0]) * gameState.width;
     const dy = (end[1] - start[1]) * gameState.height;
     const grade = Math.atan2(-dy, Math.abs(dx)) * 180 / Math.PI;
@@ -449,7 +455,7 @@ function drawLighthouse(unit) {
 }
 
 function drawSwitchbackTrail(unit) {
-  const route = SWITCHBACK_ROUTE;
+  const route = getActiveRoute();
   context.beginPath();
   context.moveTo(route[0][0] * gameState.width, route[0][1] * gameState.height);
   for (let index = 1; index < route.length; index += 1) {
@@ -469,15 +475,14 @@ function drawSwitchbackTrail(unit) {
   context.stroke();
   context.setLineDash([]);
 
-  const ledges = [
-    [0.18, 0.84, 0.16], [0.16, 0.77, 0.23],
-    [0.29, 0.70, 0.2], [0.32, 0.64, 0.24]
-  ];
-  for (const [x, y, length] of ledges) {
+  for (const [x, y, length, guarded] of getActiveLedges()) {
     const ledgeX = x * gameState.width;
     const ledgeY = y * gameState.height;
     const ledgeWidth = length * gameState.width;
     context.fillStyle = "#87694b";
+    if (!guarded) {
+      context.fillStyle = "#a45f3d";
+    }
     context.fillRect(ledgeX, ledgeY, ledgeWidth, unit * 5);
     context.strokeStyle = "#d9c18f";
     context.lineWidth = unit * 2;
@@ -485,6 +490,9 @@ function drawSwitchbackTrail(unit) {
     context.moveTo(ledgeX, ledgeY);
     context.lineTo(ledgeX + ledgeWidth, ledgeY);
     context.stroke();
+    if (!guarded) {
+      continue;
+    }
     for (let post = 0; post <= 3; post += 1) {
       const postX = ledgeX + ledgeWidth * post / 3;
       context.fillStyle = "#bda77d";
@@ -495,6 +503,25 @@ function drawSwitchbackTrail(unit) {
     context.moveTo(ledgeX, ledgeY - unit * 11);
     context.lineTo(ledgeX + ledgeWidth, ledgeY - unit * 11);
     context.stroke();
+  }
+
+  if (gameState.level === 2) {
+    const recoveryX = gameState.width * 0.12;
+    const recoveryY = gameState.height * 0.96;
+    const recoveryWidth = gameState.width * 0.56;
+    context.fillStyle = "#87694b";
+    context.fillRect(recoveryX, recoveryY, recoveryWidth, unit * 6);
+    context.strokeStyle = "#d9c18f";
+    context.lineWidth = unit * 2;
+    context.beginPath();
+    context.moveTo(recoveryX, recoveryY);
+    context.lineTo(recoveryX + recoveryWidth, recoveryY);
+    context.stroke();
+    context.fillStyle = "#f3d58c";
+    context.font = `700 ${Math.max(7, unit * 7)}px system-ui, sans-serif`;
+    context.textAlign = "center";
+    context.textBaseline = "bottom";
+    context.fillText("TOKEN RECOVERY PLATFORM", recoveryX + recoveryWidth / 2, recoveryY - unit * 2);
   }
 }
 
@@ -546,6 +573,52 @@ function drawCargoLoad(unit) {
     context.moveTo(crateX + unit * 11, -unit * 13);
     context.lineTo(crateX + unit * 2, -unit * 4);
     context.stroke();
+  }
+  context.restore();
+}
+
+function drawLevelTwoTokens(unit) {
+  if (gameState.level !== 2) {
+    return;
+  }
+
+  context.save();
+  for (const token of gameState.tokens) {
+    if (token.state === "collected") {
+      continue;
+    }
+
+    const x = token.x * gameState.width;
+    const y = token.y * gameState.height;
+    if (gameState.windActive && token.state === "ledge") {
+      context.strokeStyle = "rgba(227, 242, 232, 0.75)";
+      context.lineWidth = Math.max(1, unit);
+      for (let gustLine = 0; gustLine < 3; gustLine += 1) {
+        const gustX = x - gameState.windDirection * unit * (16 + gustLine * 8);
+        const gustY = y - unit * (5 + gustLine * 4);
+        context.beginPath();
+        context.moveTo(gustX, gustY);
+        context.lineTo(gustX + gameState.windDirection * unit * 10, gustY);
+        context.stroke();
+      }
+    }
+
+    context.fillStyle = token.state === "recovery" ? "#8be0d0" : "#f4cf67";
+    context.strokeStyle = "#fff2bd";
+    context.lineWidth = unit * 1.5;
+    context.beginPath();
+    context.moveTo(x, y - unit * 7);
+    context.lineTo(x + unit * 6, y);
+    context.lineTo(x, y + unit * 7);
+    context.lineTo(x - unit * 6, y);
+    context.closePath();
+    context.fill();
+    context.stroke();
+    context.fillStyle = "#fff8d8";
+    context.font = `800 ${Math.max(7, unit * 7)}px system-ui, sans-serif`;
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(token.state === "recovery" ? "E" : `${token.id}`, x, y);
   }
   context.restore();
 }
@@ -688,14 +761,10 @@ function drawInclinometer(unit) {
     x: centerX + halfLength * Math.cos(angle),
     y: centerY + halfLength * Math.sin(angle)
   };
-  const leftNode = {
-    x: beamStart.x + (beamEnd.x - beamStart.x) * gameState.bobPositions[0],
-    y: beamStart.y + (beamEnd.y - beamStart.y) * gameState.bobPositions[0]
-  };
-  const rightNode = {
-    x: beamStart.x + (beamEnd.x - beamStart.x) * gameState.bobPositions[1],
-    y: beamStart.y + (beamEnd.y - beamStart.y) * gameState.bobPositions[1]
-  };
+  const nodes = gameState.bobPositions.map(position => ({
+    x: beamStart.x + (beamEnd.x - beamStart.x) * position,
+    y: beamStart.y + (beamEnd.y - beamStart.y) * position
+  }));
   gameState.beamStart = beamStart;
   gameState.beamEnd = beamEnd;
   const buttonHeight = Math.max(unit * 24, 22);
@@ -714,12 +783,18 @@ function drawInclinometer(unit) {
   context.textBaseline = "middle";
   context.fillStyle = "#f3e5c4";
   context.font = `700 ${Math.max(9, unit * 10)}px system-ui, sans-serif`;
-  context.fillText("TWO-NODE INCLINOMETER", panelX + unit * 11, panelY + unit * 13);
+  context.fillText(
+    `${gameState.bobPositions.length}-NODE INCLINOMETER`,
+    panelX + unit * 11,
+    panelY + unit * 13
+  );
 
   const statusText = gameState.isTipped
     ? "LOAD TIPPED"
     : gameState.isComplete
-      ? "GRADE CLEAR"
+      ? gameState.level === 2 ? "STAGE CLEAR" : "GRADE CLEAR"
+      : gameState.level === 2 && gameState.windActive
+        ? "WIND GUST"
       : gameState.isTippingRisk
         ? "TIP RISK"
         : gameState.isUnbalanced
@@ -729,7 +804,9 @@ function drawInclinometer(unit) {
   const statusX = panelX + panelWidth - statusWidth - unit * 9;
   context.fillStyle = gameState.isTipped
     ? "#d45d4d"
-    : gameState.isComplete || !gameState.isUnbalanced
+    : gameState.level === 2 && gameState.windActive
+      ? "#528d89"
+      : gameState.isComplete || !gameState.isUnbalanced
       ? "#6fb789"
       : gameState.isTippingRisk
         ? "#d78d4d"
@@ -764,13 +841,12 @@ function drawInclinometer(unit) {
         ? "#9bd5a9"
         : "#f3d58c"
     : "#e7d7ad";
-  context.fillText(
-    gameState.feedbackTimer > 0
-      ? gameState.interactionMessage
-      : `LOAD  ${Math.round(gameState.loadProgress * 100)}%  •  DRAG BOBS`,
-    panelX + unit * 11,
-    panelY + unit * 48
-  );
+  const panelMessage = gameState.feedbackTimer > 0
+    ? gameState.interactionMessage
+    : gameState.level === 2
+      ? `${gameState.windActive ? `GUST ${gameState.windDirection > 0 ? "→" : "←"}` : "WIND WATCH"}  ·  TOKENS ${gameState.tokensCollected}/${gameState.tokens.length}`
+      : `LOAD  ${Math.round(gameState.loadProgress * 100)}%  •  DRAG BOBS`;
+  context.fillText(panelMessage, panelX + unit * 11, panelY + unit * 48);
   context.textAlign = "right";
   const gradeLabel = gameState.isTipped
     ? "PRESS R TO RETRY"
@@ -791,8 +867,11 @@ function drawInclinometer(unit) {
   context.textAlign = "center";
   context.fillStyle = "#b8d5ca";
   context.font = `600 ${Math.max(8, unit * 8)}px system-ui, sans-serif`;
-  context.fillText(`NODE 1  ${gameState.nodeReadings[0].toFixed(1)}°`, panelX + panelWidth * 0.25, panelY + unit * 72);
-  context.fillText(`NODE 2  ${gameState.nodeReadings[1].toFixed(1)}°`, panelX + panelWidth * 0.75, panelY + unit * 72);
+  gameState.nodeReadings.forEach((reading, index) => {
+    const nodePosition = gameState.bobPositions[index];
+    const labelX = beamStart.x + (beamEnd.x - beamStart.x) * nodePosition;
+    context.fillText(`N${index + 1} ${reading.toFixed(1)}°`, labelX, panelY + unit * 72);
+  });
 
   context.save();
   context.setLineDash([unit * 4, unit * 4]);
@@ -821,7 +900,7 @@ function drawInclinometer(unit) {
   context.strokeStyle = "#f3d58c";
   context.lineWidth = unit * 2;
   gameState.dragTargets = [];
-  for (const [index, node] of [leftNode, rightNode].entries()) {
+  for (const [index, node] of nodes.entries()) {
     context.beginPath();
     context.moveTo(node.x, node.y);
     context.lineTo(node.x, node.y + bobLength);
