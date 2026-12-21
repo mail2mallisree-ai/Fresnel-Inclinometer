@@ -230,7 +230,10 @@ function update(deltaTime) {
   const nodesNearZero = gameState.nodeReadings.every(reading => Math.abs(reading) <= 0.85);
   if (gameState.tutorialStep === 0 && gameState.hasRepositionedBob && nodesNearZero) {
     gameState.tutorialStep = 1;
-    showInteractionFeedback("NODES BALANCED — MOVE THE LOAD", "success");
+    showInteractionFeedback(
+      gameState.level === 2 ? "THREE NODES BALANCED — COLLECT TOKENS" : "NODES BALANCED — MOVE THE LOAD",
+      "success"
+    );
   }
 
   const gradeMagnitude = Math.abs(gameState.loadGrade);
@@ -1162,8 +1165,12 @@ function resetGame() {
   gameState.isTipped = false;
   gameState.isComplete = false;
   gameState.isBalanced = false;
+  gameState.isUnbalanced = false;
   gameState.bobPositions = isLevelTwo ? [0.2, 0.5, 0.8] : [0.24, 0.76];
   gameState.nodeReadings = isLevelTwo ? [-2.1, 0, 2.1] : [-1.3, 1.3];
+  gameState.routePosition = null;
+  gameState.dragTargets = [];
+  gameState.controlButtons = [];
   gameState.hasRepositionedBob = false;
   gameState.tutorialStep = 0;
   gameState.selectedNode = null;
