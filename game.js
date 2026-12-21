@@ -55,7 +55,9 @@ function update(deltaTime) {
   gameState.frameCount += 1;
 
   if (!gameState.isTipped && !gameState.isComplete && gameState.loadDirection !== 0) {
-    gameState.loadProgress = Math.max(0, Math.min(1, gameState.loadProgress + gameState.loadDirection * deltaTime * 0.1));
+    const gradeAhead = Math.abs(getRoutePosition(gameState.loadProgress).gradeDegrees);
+    const speed = gradeAhead >= 45 ? 0.035 : gradeAhead >= 18 ? 0.065 : 0.1;
+    gameState.loadProgress = Math.max(0, Math.min(1, gameState.loadProgress + gameState.loadDirection * deltaTime * speed));
   }
 
   const routePosition = getRoutePosition(gameState.loadProgress);
@@ -76,7 +78,7 @@ function update(deltaTime) {
   const gradeMagnitude = Math.abs(gameState.loadGrade);
   const tipLimit = gradeMagnitude >= 45 ? 8.5 : gradeMagnitude >= 25 ? 11 : 16;
   gameState.isTippingRisk = Math.abs(gameState.tiltAngle) > tipLimit * 0.72;
-  if (!gameState.isTipped && Math.abs(gameState.tiltAngle) > tipLimit) {
+  if (!gameState.isTipped && gameState.loadDirection !== 0 && Math.abs(gameState.tiltAngle) > tipLimit) {
     gameState.tippingTime += deltaTime;
   } else {
     gameState.tippingTime = 0;
