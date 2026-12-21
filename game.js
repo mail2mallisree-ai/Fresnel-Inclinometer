@@ -94,6 +94,7 @@ const LEVEL_TWO_CHECKPOINTS = [
 const FOG_CHALLENGE_DURATION = 4;
 const FOG_WAVE_INTERVAL = 13;
 const FOG_OVERWHELM_LIMIT = 3;
+const LEVEL_TWO_NODE_SENSITIVITY = 7;
 const FOG_TARGET_PATTERNS = [
   [0.32, 0.48, 0.64],
   [0.36, 0.52, 0.68],
@@ -192,8 +193,9 @@ function updateSeaFog(deltaTime) {
   if (!gameState.fogChallengeActive && gameState.fogTime >= gameState.fogNextWaveAt) {
     const patternIndex = gameState.fogChallengeCount % FOG_TARGET_PATTERNS.length;
     gameState.fogTargets = [...FOG_TARGET_PATTERNS[patternIndex]];
+    const nodeSensitivity = LEVEL_TWO_NODE_SENSITIVITY;
     gameState.fogRefractionOffsets = gameState.bobPositions.map((position, index) =>
-      (position - gameState.fogTargets[index]) * 6
+      (position - gameState.fogTargets[index]) * nodeSensitivity
     );
     gameState.fogChallengeActive = true;
     gameState.fogChallengeTimer = FOG_CHALLENGE_DURATION;
@@ -278,7 +280,7 @@ function update(deltaTime) {
   }
   gameState.frameCount += 1;
 
-  if (!gameState.isTipped && !gameState.isComplete && gameState.loadDirection !== 0) {
+  if (!gameState.isTipped && !gameState.isComplete && !gameState.fogChallengeActive && gameState.loadDirection !== 0) {
     const gradeAhead = Math.abs(getRoutePosition(gameState.loadProgress).gradeDegrees);
     const baseSpeed = gradeAhead >= 45 ? 0.035 : gradeAhead >= 18 ? 0.065 : 0.1;
     const speed = baseSpeed * (gameState.level === 2 ? 0.78 : 1);
@@ -286,6 +288,7 @@ function update(deltaTime) {
   }
 
   updateWindTokens(deltaTime);
+  updateSeaFog(deltaTime);
   const routePosition = getRoutePosition(gameState.loadProgress);
   gameState.routePosition = routePosition;
   gameState.loadGrade = routePosition.gradeDegrees;
@@ -301,9 +304,11 @@ function update(deltaTime) {
   gameState.tiltVelocity += (targetVelocity - gameState.tiltVelocity) * Math.min(1, deltaTime * 8);
   gameState.balanceAdjustment = Math.max(-25, Math.min(25, gameState.balanceAdjustment + gameState.tiltVelocity * deltaTime));
   gameState.tiltAngle = gameState.balanceAdjustment + gameState.loadImbalance;
-  const nodeSensitivity = gameState.level === 2 ? 7 : 5;
-  gameState.nodeReadings = gameState.bobPositions.map(position =>
-    gameState.tiltAngle + (position - 0.5) * nodeSensitivity
+  const nodeSensitivity = gameState.level === 2 ? LEVEL_TWO_NODE_SENSITIVITY : 5;
+  gameState.nodeReadings = gameState.bobPositions.map((position, index) =>
+    gameState.tiltAngle +
+    (position - 0.5) * nodeSensitivity +
+    (gameState.fogChallengeActive ? gameState.fogRefractionOffsets[index] || 0 : 0)
   );
   const balanceTolerance = gameState.level === 2 ? 1 : 1.15;
   gameState.isBalanced = gameState.nodeReadings.every(reading => Math.abs(reading) <= balanceTolerance);
@@ -361,7 +366,7 @@ function showInteractionFeedback(message, type = "info") {
 function moveNode(index, requestedPosition) {
   const minPosition = 0.14;
   const maxPosition = 0.86;
-  const minGap = 0.14;
+  const minGap = gameState.level === 2 ? 0.1 : 0.14;
   const position = Math.max(minPosition, Math.min(maxPosition, requestedPosition));
 
   const overlapsNode = gameState.bobPositions.some((otherPosition, otherIndex) =>
