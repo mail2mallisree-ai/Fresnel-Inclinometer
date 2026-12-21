@@ -123,6 +123,14 @@ function getActiveLedges() {
   return gameState.level === 2 ? LEVEL_TWO_LEDGES : LEVEL_ONE_LEDGES;
 }
 
+function updateLastCheckpoint() {
+  for (const checkpoint of LEVEL_TWO_CHECKPOINTS) {
+    if (gameState.loadProgress >= checkpoint.progress) {
+      gameState.lastCheckpoint = checkpoint;
+    }
+  }
+}
+
 function createLevelTwoTokens() {
   return [
     { id: 1, x: 0.37, y: 0.77, ledgeLeft: 0.16, ledgeRight: 0.39, state: "ledge", fallVelocity: 0, recoveryTime: 0 },
@@ -142,11 +150,7 @@ function updateWindTokens(deltaTime) {
   gameState.windActive = gustPhase >= 4 && gustPhase < 6.5;
   gameState.windDirection = gustCycle % 2 === 0 ? 1 : -1;
 
-  for (const checkpoint of LEVEL_TWO_CHECKPOINTS) {
-    if (gameState.loadProgress >= checkpoint.progress) {
-      gameState.lastCheckpoint = checkpoint;
-    }
-  }
+  updateLastCheckpoint();
 
   for (const token of gameState.tokens) {
     if (token.state === "ledge" && gameState.windActive) {
@@ -232,6 +236,7 @@ function updateSeaFog(deltaTime) {
   gameState.fogOverwhelm += 1;
   gameState.fogNextWaveAt = gameState.fogTime + FOG_WAVE_INTERVAL;
   if (gameState.fogOverwhelm >= FOG_OVERWHELM_LIMIT) {
+    updateLastCheckpoint();
     gameState.loadProgress = gameState.lastCheckpoint.progress;
     gameState.loadDirection = 0;
     gameState.inputDirection = 0;
@@ -901,7 +906,7 @@ function drawLevelCard(unit) {
   context.fillStyle = "#efcf83";
   context.font = `800 ${Math.max(8, cardScale * 9)}px system-ui, sans-serif`;
   context.fillText(
-    gameState.level === 2 ? "LEVEL 2  ·  GUST CHALLENGE" : "LEVEL 1  ·  FIRST LIGHT",
+    gameState.level === 2 ? "LEVEL 2  ·  REFRACTION CHALLENGE" : "LEVEL 1  ·  FIRST LIGHT",
     cardX + cardScale * 10,
     cardY + cardScale * 12
   );

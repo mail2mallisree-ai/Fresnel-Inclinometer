@@ -22,3 +22,8 @@ collect it. Fallen tokens land on a lower recovery platform; after 18 seconds th
 an uncollected token returns to the
 latest checkpoint and adds five seconds to the clear time. Collect both tokens
 and complete the grade to clear Level 2. Press **R** to retry the current level.
+
+Sea-fog refraction waves begin after seven seconds in Level 2. During each wave,
+move all three nodes onto the illuminated marks within four seconds to clear the
+distortion. Three missed waves overwhelm the instrument: cargo returns to the
+latest checkpoint, a ten-second penalty is added, and collected tokens are kept.
