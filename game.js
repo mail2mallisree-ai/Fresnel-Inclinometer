@@ -518,6 +518,7 @@ function drawLevelOneCard(unit) {
       ? ["Hold W/↑ to move cargo up the grade.", "Use A/D or ←/→ to keep readings green."]
       : ["Cargo delivered safely — level clear.", "No fog or wind hazards in this level."];
 
+  context.save();
   context.fillStyle = "rgba(24, 55, 59, 0.9)";
   context.fillRect(cardX, cardY, cardWidth, cardHeight);
   context.strokeStyle = "rgba(239, 207, 131, 0.8)";
@@ -538,6 +539,7 @@ function drawLevelOneCard(unit) {
   context.fillStyle = "#b8d5ca";
   context.font = `600 ${Math.max(7, cardScale * 7)}px system-ui, sans-serif`;
   context.fillText("HAZARDS  SEA FOG / REFRACTION OFF  ·  WIND OFF", cardX + cardScale * 10, cardY + cardScale * 70);
+  context.restore();
 }
 
 function drawInclinometer(unit) {
