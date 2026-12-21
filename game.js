@@ -56,6 +56,7 @@ const gameState = {
   routePosition: null,
   controlButtons: [],
   levelAdvanceTarget: null,
+  restartTarget: null,
   activePointerId: null,
   activePointerAction: null
 };
@@ -921,10 +922,12 @@ function drawLevelCard(unit) {
   const cardY = margin + unit * 55;
   const cardWidth = Math.min(gameState.width * 0.68, cardScale * 360);
   const showAdvanceButton = gameState.level === 1 && gameState.isComplete && gameState.level2Unlocked;
-  const cardHeight = cardScale * (showAdvanceButton ? 110 : 86);
+  const showRestartButton = gameState.isTipped || (gameState.isComplete && gameState.level === 2);
+  const cardHeight = cardScale * (showAdvanceButton || showRestartButton ? 110 : 86);
   gameState.levelAdvanceTarget = null;
+  gameState.restartTarget = null;
   const tutorialLines = gameState.isTipped
-    ? ["LOAD TIPPED — GRADE FAILED.", `PRESS R TO RETRY LEVEL ${gameState.level}.`]
+    ? ["LOAD TIPPED — GRADE FAILED.", "TAP RESTART OR PRESS R."]
     : gameState.level === 2
       ? gameState.isComplete
         ? ["LEVEL 2 CLEAR — ALL TOKENS SECURED.", `TIME ${Math.ceil(gameState.levelTime + gameState.timePenalty)}s  ·  PENALTY +${gameState.timePenalty}s`]
@@ -983,18 +986,27 @@ function drawLevelCard(unit) {
       : `${gameState.windActive ? "WIND GUST" : "WIND WATCH"}  ·  FOG ${gameState.fogOverwhelm}/${FOG_OVERWHELM_LIMIT}`
     : "HAZARDS  SEA FOG / REFRACTION OFF  ·  WIND OFF";
   context.fillText(hazardText, cardX + cardScale * 10, cardY + cardScale * 70);
-  if (showAdvanceButton) {
+  if (showAdvanceButton || showRestartButton) {
     const buttonWidth = Math.min(cardScale * 132, cardWidth - cardScale * 20);
     const buttonHeight = cardScale * 17;
     const buttonX = cardX + cardWidth - buttonWidth - cardScale * 10;
     const buttonY = cardY + cardScale * 87;
-    context.fillStyle = "#efcf83";
+    context.fillStyle = showRestartButton ? "#d98570" : "#efcf83";
     context.fillRect(buttonX, buttonY, buttonWidth, buttonHeight);
     context.fillStyle = "#18373b";
     context.font = `800 ${Math.max(7, cardScale * 7)}px system-ui, sans-serif`;
     context.textAlign = "center";
-    context.fillText("ENTER LEVEL 2", buttonX + buttonWidth / 2, buttonY + buttonHeight / 2);
-    gameState.levelAdvanceTarget = { x: buttonX, y: buttonY, width: buttonWidth, height: buttonHeight };
+    context.fillText(
+      showRestartButton ? "RESTART LEVEL" : "ENTER LEVEL 2",
+      buttonX + buttonWidth / 2,
+      buttonY + buttonHeight / 2
+    );
+    const target = { x: buttonX, y: buttonY, width: buttonWidth, height: buttonHeight };
+    if (showRestartButton) {
+      gameState.restartTarget = target;
+    } else {
+      gameState.levelAdvanceTarget = target;
+    }
   }
   context.restore();
 }
@@ -1369,6 +1381,7 @@ function gameLoop(timestamp) {
 
 window.addEventListener("resize", resizeCanvas);
 function resetGame() {
+  const activePointerId = gameState.activePointerId;
   const isLevelTwo = gameState.level === 2;
   gameState.tiltAngle = 0;
   gameState.tiltVelocity = 0;
@@ -1406,6 +1419,7 @@ function resetGame() {
   gameState.dragTargets = [];
   gameState.controlButtons = [];
   gameState.levelAdvanceTarget = null;
+  gameState.restartTarget = null;
   gameState.hasRepositionedBob = false;
   gameState.tutorialStep = 0;
   gameState.selectedNode = null;
@@ -1414,6 +1428,10 @@ function resetGame() {
   gameState.activePointerAction = null;
   gameState.interactionMessage = "";
   gameState.feedbackTimer = 0;
+  canvas.style.cursor = "default";
+  if (activePointerId !== null && canvas.hasPointerCapture(activePointerId)) {
+    canvas.releasePointerCapture(activePointerId);
+  }
 }
 
 function startLevelTwo() {
@@ -1430,6 +1448,7 @@ window.addEventListener("keydown", event => {
   const key = event.key.toLowerCase();
   if (key === "r") {
     resetGame();
+    render();
     return;
   }
   if (key === "2" && gameState.isComplete && gameState.level === 1 && gameState.level2Unlocked) {
@@ -1493,6 +1512,7 @@ window.addEventListener("blur", () => {
   gameState.draggedNode = null;
   gameState.activePointerId = null;
   gameState.activePointerAction = null;
+  canvas.style.cursor = "default";
 });
 canvas.addEventListener("pointerdown", event => {
   const bounds = canvas.getBoundingClientRect();
@@ -1504,6 +1524,7 @@ canvas.addEventListener("pointerdown", event => {
     y >= control.y && y <= control.y + control.height
   );
   const advanceButton = gameState.levelAdvanceTarget;
+  const restartButton = gameState.restartTarget;
   if (
     gameState.level === 1 &&
     gameState.isComplete &&
@@ -1513,6 +1534,17 @@ canvas.addEventListener("pointerdown", event => {
   ) {
     event.preventDefault();
     startLevelTwo();
+    return;
+  }
+
+  if (
+    restartButton &&
+    x >= restartButton.x && x <= restartButton.x + restartButton.width &&
+    y >= restartButton.y && y <= restartButton.y + restartButton.height
+  ) {
+    event.preventDefault();
+    resetGame();
+    render();
     return;
   }
 
