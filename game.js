@@ -14,8 +14,18 @@ const gameState = {
   tiltAngle: 9.5,
   tiltVelocity: 0,
   inputDirection: 0,
+  balanceAdjustment: 0,
   nodeReadings: [9.5, 9.5],
   isBalanced: false,
+  isUnbalanced: false,
+  loadDirection: 0,
+  loadProgress: 0,
+  loadGrade: 0,
+  loadImbalance: 0,
+  tippingTime: 0,
+  isTipped: false,
+  isComplete: false,
+  routePosition: null,
   controlButtons: [],
   activePointerId: null
 };
@@ -246,11 +256,7 @@ function drawLighthouse(unit) {
 }
 
 function drawSwitchbackTrail(unit) {
-  const route = [
-    [0.055, 0.91], [0.25, 0.91], [0.34, 0.84], [0.18, 0.84],
-    [0.16, 0.77], [0.39, 0.77], [0.49, 0.70], [0.29, 0.70],
-    [0.32, 0.64], [0.56, 0.64], [0.64, 0.585], [0.70, 0.585]
-  ];
+  const route = SWITCHBACK_ROUTE;
   context.beginPath();
   context.moveTo(route[0][0] * gameState.width, route[0][1] * gameState.height);
   for (let index = 1; index < route.length; index += 1) {
@@ -297,6 +303,52 @@ function drawSwitchbackTrail(unit) {
     context.lineTo(ledgeX + ledgeWidth, ledgeY - unit * 11);
     context.stroke();
   }
+}
+
+function drawCargoLoad(unit) {
+  const position = gameState.routePosition || getRoutePosition(gameState.loadProgress);
+  const cargoTilt = gameState.isTipped
+    ? Math.sign(gameState.tiltAngle || -1) * 0.75
+    : gameState.tiltAngle * Math.PI / 180 * 0.45;
+
+  context.save();
+  context.translate(position.x, position.y);
+  context.rotate(position.angle);
+  context.strokeStyle = "#342f2b";
+  context.lineWidth = unit * 2;
+  for (const wheelX of [-unit * 15, unit * 15]) {
+    context.fillStyle = "#302e2a";
+    context.beginPath();
+    context.arc(wheelX, 0, unit * 4, 0, Math.PI * 2);
+    context.fill();
+    context.stroke();
+  }
+
+  context.fillStyle = "#d1b27b";
+  context.fillRect(-unit * 23, -unit * 7, unit * 46, unit * 4);
+  context.strokeStyle = "#f0d8a1";
+  context.lineWidth = unit;
+  context.beginPath();
+  context.moveTo(-unit * 23, -unit * 7);
+  context.lineTo(unit * 23, -unit * 7);
+  context.stroke();
+
+  context.translate(0, -unit * 8);
+  context.rotate(cargoTilt);
+  for (const crateX of [-unit * 14, unit * 1]) {
+    context.fillStyle = crateX < 0 ? "#b9774e" : "#c99a5e";
+    context.fillRect(crateX, -unit * 15, unit * 13, unit * 14);
+    context.strokeStyle = "#f0d6a5";
+    context.lineWidth = unit;
+    context.strokeRect(crateX, -unit * 15, unit * 13, unit * 14);
+    context.beginPath();
+    context.moveTo(crateX + unit * 2, -unit * 13);
+    context.lineTo(crateX + unit * 11, -unit * 4);
+    context.moveTo(crateX + unit * 11, -unit * 13);
+    context.lineTo(crateX + unit * 2, -unit * 4);
+    context.stroke();
+  }
+  context.restore();
 }
 
 function drawFieldStation(unit) {
