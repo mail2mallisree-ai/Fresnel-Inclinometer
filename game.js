@@ -47,6 +47,7 @@ const gameState = {
   isComplete: false,
   routePosition: null,
   controlButtons: [],
+  levelAdvanceTarget: null,
   activePointerId: null,
   activePointerAction: null
 };
@@ -755,13 +756,15 @@ function drawLevelCard(unit) {
   const cardX = margin;
   const cardY = margin + unit * 55;
   const cardWidth = Math.min(gameState.width * 0.68, cardScale * 360);
-  const cardHeight = cardScale * 86;
+  const showAdvanceButton = gameState.level === 1 && gameState.isComplete && gameState.level2Unlocked;
+  const cardHeight = cardScale * (showAdvanceButton ? 110 : 86);
+  gameState.levelAdvanceTarget = null;
   const tutorialLines = gameState.level === 2
     ? gameState.isComplete
       ? ["LEVEL 2 CLEAR — ALL TOKENS SECURED.", `TIME ${Math.ceil(gameState.levelTime + gameState.timePenalty)}s  ·  PENALTY +${gameState.timePenalty}s`]
       : ["Balance all 3 nodes (select with 1–3).", "Move near a token; click it or press E."]
     : gameState.isComplete
-      ? ["LEVEL 1 CLEAR — PRESS 2 FOR LEVEL 2.", "Press R to replay Level 1."]
+      ? ["LEVEL 1 CLEAR.", "Tap the button or press 2 to continue."]
       : gameState.tutorialStep === 0
         ? ["Drag both bobs inward until near zero.", "Keys: select 1/2, nudge with ,/."]
         : gameState.tutorialStep === 1
@@ -796,6 +799,19 @@ function drawLevelCard(unit) {
     ? gameState.windActive ? "WIND GUSTS ACTIVE  ·  RECOVER FALLEN TOKENS" : "WIND GUSTS PERIODIC  ·  OPEN LEDGES UNSAFE"
     : "HAZARDS  SEA FOG / REFRACTION OFF  ·  WIND OFF";
   context.fillText(hazardText, cardX + cardScale * 10, cardY + cardScale * 70);
+  if (showAdvanceButton) {
+    const buttonWidth = Math.min(cardScale * 132, cardWidth - cardScale * 20);
+    const buttonHeight = cardScale * 17;
+    const buttonX = cardX + cardWidth - buttonWidth - cardScale * 10;
+    const buttonY = cardY + cardScale * 87;
+    context.fillStyle = "#efcf83";
+    context.fillRect(buttonX, buttonY, buttonWidth, buttonHeight);
+    context.fillStyle = "#18373b";
+    context.font = `800 ${Math.max(7, cardScale * 7)}px system-ui, sans-serif`;
+    context.textAlign = "center";
+    context.fillText("ENTER LEVEL 2", buttonX + buttonWidth / 2, buttonY + buttonHeight / 2);
+    gameState.levelAdvanceTarget = { x: buttonX, y: buttonY, width: buttonWidth, height: buttonHeight };
+  }
   context.restore();
 }
 
@@ -1267,6 +1283,18 @@ canvas.addEventListener("pointerdown", event => {
     x >= control.x && x <= control.x + control.width &&
     y >= control.y && y <= control.y + control.height
   );
+  const advanceButton = gameState.levelAdvanceTarget;
+  if (
+    gameState.level === 1 &&
+    gameState.isComplete &&
+    advanceButton &&
+    x >= advanceButton.x && x <= advanceButton.x + advanceButton.width &&
+    y >= advanceButton.y && y <= advanceButton.y + advanceButton.height
+  ) {
+    event.preventDefault();
+    startLevelTwo();
+    return;
+  }
 
   if (gameState.isTipped || gameState.isComplete) {
     if (!button) {

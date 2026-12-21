@@ -14,7 +14,7 @@ Drag either plumb-bob to reposition it along the instrument. Keyboard users can
 press **1/2** to select a node and **,/.** to move its bob. The bobs cannot pass
 the rail stops or overlap.
 
-Completing Level 1 unlocks Level 2; press **2** on the clear screen to continue.
+Completing Level 1 unlocks Level 2; tap **Enter Level 2** or press **2** on the clear screen.
 Level 2 adds a third movable node, a longer and steeper switchback, and periodic
 wind gusts that can blow two tokens off unguarded ledges. Move the cart near a
 token and click it or press **E** to collect it. Fallen tokens land on a lower
