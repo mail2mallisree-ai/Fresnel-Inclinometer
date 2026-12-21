@@ -755,6 +755,35 @@ function drawLevelTwoTokens(unit) {
   context.restore();
 }
 
+function drawSeaFogBands() {
+  if (!gameState.fogChallengeActive) {
+    return;
+  }
+
+  const progress = 1 - gameState.fogChallengeTimer / FOG_CHALLENGE_DURATION;
+  const bandWidth = gameState.width * 0.1;
+  const leadingX = progress * (gameState.width + bandWidth * 2) - bandWidth;
+  context.save();
+
+  for (let band = 0; band < 3; band += 1) {
+    const centerX = leadingX - band * gameState.width * 0.34;
+    const gradient = context.createLinearGradient(centerX - bandWidth / 2, 0, centerX + bandWidth / 2, 0);
+    gradient.addColorStop(0, "rgba(176, 218, 222, 0)");
+    gradient.addColorStop(0.5, "rgba(176, 218, 222, 0.34)");
+    gradient.addColorStop(1, "rgba(176, 218, 222, 0)");
+    context.fillStyle = gradient;
+    context.beginPath();
+    context.moveTo(centerX - bandWidth / 2, 0);
+    context.lineTo(centerX + bandWidth / 2, 0);
+    context.lineTo(centerX + bandWidth / 2 - gameState.width * 0.08, gameState.height);
+    context.lineTo(centerX - bandWidth / 2 - gameState.width * 0.08, gameState.height);
+    context.closePath();
+    context.fill();
+  }
+
+  context.restore();
+}
+
 function drawFieldStation(unit) {
   const x = gameState.width * 0.13;
   const baseY = gameState.height * 0.66;
@@ -849,7 +878,9 @@ function drawLevelCard(unit) {
   const tutorialLines = gameState.level === 2
     ? gameState.isComplete
       ? ["LEVEL 2 CLEAR — ALL TOKENS SECURED.", `TIME ${Math.ceil(gameState.levelTime + gameState.timePenalty)}s  ·  PENALTY +${gameState.timePenalty}s`]
-      : ["Balance all 3 nodes (select with 1–3).", "Move near a token; click it or press E."]
+      : gameState.fogChallengeActive
+        ? ["FOG WAVE — MATCH ALL THREE MARKS.", `ALIGN IN ${Math.ceil(gameState.fogChallengeTimer)}s · METER ${gameState.fogOverwhelm}/3`]
+        : ["Balance all 3 nodes (select with 1–3).", "Move near a token; click it or press E."]
     : gameState.isComplete
       ? ["LEVEL 1 CLEAR.", "Tap the button or press 2 to continue."]
       : gameState.tutorialStep === 0
@@ -883,7 +914,9 @@ function drawLevelCard(unit) {
   context.fillStyle = "#b8d5ca";
   context.font = `600 ${Math.max(7, cardScale * 7)}px system-ui, sans-serif`;
   const hazardText = gameState.level === 2
-    ? gameState.windActive ? "WIND GUSTS ACTIVE  ·  RECOVER FALLEN TOKENS" : "WIND GUSTS PERIODIC  ·  OPEN LEDGES UNSAFE"
+    ? gameState.fogChallengeActive
+      ? `FOG REFRACTION  ·  ${gameState.fogOverwhelm}/${FOG_OVERWHELM_LIMIT} OVERWHELM`
+      : `${gameState.windActive ? "WIND GUST" : "WIND WATCH"}  ·  FOG ${gameState.fogOverwhelm}/${FOG_OVERWHELM_LIMIT}`
     : "HAZARDS  SEA FOG / REFRACTION OFF  ·  WIND OFF";
   context.fillText(hazardText, cardX + cardScale * 10, cardY + cardScale * 70);
   if (showAdvanceButton) {
@@ -959,8 +992,10 @@ function drawInclinometer(unit) {
       ? gameState.level === 2 ? "STAGE CLEAR" : "GRADE CLEAR"
       : gameState.isTippingRisk
         ? "TIP RISK"
-        : gameState.level === 2 && gameState.windActive
-          ? "WIND GUST"
+        : gameState.level === 2 && gameState.fogChallengeActive
+          ? "FOG ALIGN"
+          : gameState.level === 2 && gameState.windActive
+            ? "WIND GUST"
         : gameState.isUnbalanced
           ? "LOAD SHIFT"
           : "LOAD SAFE";
@@ -1007,7 +1042,9 @@ function drawInclinometer(unit) {
     : "#e7d7ad";
   const panelMessage = gameState.feedbackTimer > 0
     ? gameState.interactionMessage
-    : gameState.level === 2
+    : gameState.level === 2 && gameState.fogChallengeActive
+      ? `FOG ALIGN ${Math.ceil(gameState.fogChallengeTimer)}s  ·  METER ${gameState.fogOverwhelm}/${FOG_OVERWHELM_LIMIT}`
+      : gameState.level === 2
       ? `${gameState.windActive ? `GUST ${gameState.windDirection > 0 ? "→" : "←"}` : "WIND WATCH"}  ·  TOKENS ${gameState.tokensCollected}/${gameState.tokens.length}`
       : `LOAD  ${Math.round(gameState.loadProgress * 100)}%  •  DRAG BOBS`;
   context.fillText(panelMessage, panelX + unit * 11, panelY + unit * 48);
@@ -1088,6 +1125,22 @@ function drawInclinometer(unit) {
     context.arc(node.x - unit, node.y + bobLength - unit * 5, unit * 1.5, 0, Math.PI * 2);
     context.fill();
     gameState.dragTargets.push({ index, x: node.x, y: node.y + bobLength });
+  }
+
+  if (gameState.level === 2 && gameState.fogChallengeActive) {
+    context.save();
+    context.strokeStyle = "#71f0e2";
+    context.fillStyle = "rgba(113, 240, 226, 0.18)";
+    context.lineWidth = Math.max(1, unit * 1.5);
+    for (const target of gameState.fogTargets) {
+      const targetX = beamStart.x + (beamEnd.x - beamStart.x) * target;
+      const targetY = beamStart.y + (beamEnd.y - beamStart.y) * target;
+      context.beginPath();
+      context.arc(targetX, targetY, unit * 10, 0, Math.PI * 2);
+      context.fill();
+      context.stroke();
+    }
+    context.restore();
   }
 
   context.save();
@@ -1224,6 +1277,7 @@ function render() {
   drawLighthouse(unit);
   drawCargoLoad(unit);
   drawLevelTwoTokens(unit);
+  drawSeaFogBands();
   drawTitleCard(unit);
   drawLevelCard(unit);
   drawInclinometer(unit);
