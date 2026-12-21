@@ -928,9 +928,9 @@ function drawLevelCard(unit) {
     : gameState.level === 2
       ? gameState.isComplete
         ? ["LEVEL 2 CLEAR — ALL TOKENS SECURED.", `TIME ${Math.ceil(gameState.levelTime + gameState.timePenalty)}s  ·  PENALTY +${gameState.timePenalty}s`]
-      : gameState.fogChallengeActive
-        ? ["FOG WAVE — MATCH ALL THREE MARKS.", `ALIGN IN ${Math.ceil(gameState.fogChallengeTimer)}s · METER ${gameState.fogOverwhelm}/3`]
-        : ["Balance all 3 nodes (select with 1–3).", "Move near a token; click it or press E."]
+        : gameState.fogChallengeActive
+          ? ["FOG WAVE — MATCH ALL THREE MARKS.", `ALIGN IN ${Math.ceil(gameState.fogChallengeTimer)}s · METER ${gameState.fogOverwhelm}/3`]
+          : ["Balance all 3 nodes (select with 1–3).", "Move near a token; click it or press E."]
       : gameState.isComplete
         ? ["LEVEL 1 CLEAR — GRADE COMPLETE.", "Tap the button or press 2 to continue."]
         : gameState.tutorialStep === 0
