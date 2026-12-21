@@ -27,7 +27,8 @@ const gameState = {
   isComplete: false,
   routePosition: null,
   controlButtons: [],
-  activePointerId: null
+  activePointerId: null,
+  activePointerAction: null
 };
 
 const SWITCHBACK_ROUTE = [
@@ -74,6 +75,7 @@ function update(deltaTime) {
 
   const gradeMagnitude = Math.abs(gameState.loadGrade);
   const tipLimit = gradeMagnitude >= 45 ? 8.5 : gradeMagnitude >= 25 ? 11 : 16;
+  gameState.isTippingRisk = Math.abs(gameState.tiltAngle) > tipLimit * 0.72;
   if (!gameState.isTipped && Math.abs(gameState.tiltAngle) > tipLimit) {
     gameState.tippingTime += deltaTime;
   } else {
@@ -439,7 +441,7 @@ function drawInclinometer(unit) {
   const panelY = gameState.height - panelHeight - unit * 18;
   const angle = gameState.tiltAngle * Math.PI / 180;
   const centerX = panelX + panelWidth / 2;
-  const centerY = panelY + unit * 100;
+  const centerY = panelY + unit * 108;
   const halfLength = panelWidth * 0.2;
   const bobLength = unit * 13;
   const leftNode = {
@@ -715,6 +717,7 @@ function render() {
   drawFieldStation(unit);
   drawStudyBoard(unit);
   drawLighthouse(unit);
+  drawCargoLoad(unit);
   drawTitleCard(unit);
   drawInclinometer(unit);
 }
@@ -735,18 +738,43 @@ function gameLoop(timestamp) {
 }
 
 window.addEventListener("resize", resizeCanvas);
+function resetGame() {
+  gameState.tiltAngle = 0;
+  gameState.tiltVelocity = 0;
+  gameState.balanceAdjustment = 0;
+  gameState.inputDirection = 0;
+  gameState.loadDirection = 0;
+  gameState.loadProgress = 0;
+  gameState.loadGrade = 0;
+  gameState.loadImbalance = 0;
+  gameState.tippingTime = 0;
+  gameState.isTippingRisk = false;
+  gameState.isTipped = false;
+  gameState.isComplete = false;
+}
+
 window.addEventListener("keydown", event => {
   const key = event.key.toLowerCase();
+  if (key === "r") {
+    resetGame();
+    return;
+  }
+  if (gameState.isTipped || gameState.isComplete) {
+    return;
+  }
+
   if (key === "arrowleft" || key === "a") {
     event.preventDefault();
     gameState.inputDirection = -1;
   } else if (key === "arrowright" || key === "d") {
     event.preventDefault();
     gameState.inputDirection = 1;
-  } else if (key === "r") {
-    gameState.tiltAngle = 0;
-    gameState.tiltVelocity = 0;
-    gameState.inputDirection = 0;
+  } else if (key === "arrowup" || key === "w") {
+    event.preventDefault();
+    gameState.loadDirection = 1;
+  } else if (key === "arrowdown" || key === "s") {
+    event.preventDefault();
+    gameState.loadDirection = -1;
   }
 });
 window.addEventListener("keyup", event => {
@@ -756,9 +784,17 @@ window.addEventListener("keyup", event => {
   } else if ((key === "arrowright" || key === "d") && gameState.inputDirection === 1) {
     gameState.inputDirection = 0;
   }
+  if ((key === "arrowup" || key === "w") && gameState.loadDirection === 1) {
+    gameState.loadDirection = 0;
+  } else if ((key === "arrowdown" || key === "s") && gameState.loadDirection === -1) {
+    gameState.loadDirection = 0;
+  }
 });
 window.addEventListener("blur", () => {
   gameState.inputDirection = 0;
+  gameState.loadDirection = 0;
+  gameState.activePointerId = null;
+  gameState.activePointerAction = null;
 });
 canvas.addEventListener("pointerdown", event => {
   const bounds = canvas.getBoundingClientRect();
@@ -773,15 +809,29 @@ canvas.addEventListener("pointerdown", event => {
     return;
   }
 
+  if (gameState.isTipped || gameState.isComplete) {
+    return;
+  }
+
   event.preventDefault();
-  gameState.inputDirection = button.direction;
+  if (button.action === "balance") {
+    gameState.inputDirection = button.direction;
+  } else {
+    gameState.loadDirection = button.direction;
+  }
   gameState.activePointerId = event.pointerId;
+  gameState.activePointerAction = button.action;
   canvas.setPointerCapture(event.pointerId);
 });
 function endPointerControl(event) {
   if (gameState.activePointerId === event.pointerId) {
-    gameState.inputDirection = 0;
+    if (gameState.activePointerAction === "balance") {
+      gameState.inputDirection = 0;
+    } else {
+      gameState.loadDirection = 0;
+    }
     gameState.activePointerId = null;
+    gameState.activePointerAction = null;
   }
 }
 canvas.addEventListener("pointerup", endPointerControl);
