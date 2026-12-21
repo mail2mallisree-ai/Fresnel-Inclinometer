@@ -336,16 +336,16 @@ function drawInclinometer(unit) {
   context.textBaseline = "middle";
   context.fillStyle = "#f3e5c4";
   context.font = `700 ${Math.max(9, unit * 10)}px system-ui, sans-serif`;
-  context.fillText("TWO-NODE BEACON INCLINOMETER", panelX + unit * 11, panelY + unit * 13);
+  context.fillText("TWO-NODE INCLINOMETER", panelX + unit * 11, panelY + unit * 13);
 
-  const statusWidth = unit * 72;
+  const statusWidth = unit * 68;
   const statusX = panelX + panelWidth - statusWidth - unit * 9;
   context.fillStyle = gameState.isBalanced ? "#6fb789" : "#b66b4f";
   context.fillRect(statusX, panelY + unit * 5, statusWidth, unit * 16);
   context.fillStyle = "#122b2d";
   context.textAlign = "center";
   context.font = `800 ${Math.max(8, unit * 8)}px system-ui, sans-serif`;
-  context.fillText(gameState.isBalanced ? "BALANCED" : "LEVEL THE RIG", statusX + statusWidth / 2, panelY + unit * 13);
+  context.fillText(gameState.isBalanced ? "BALANCED" : "TILTED", statusX + statusWidth / 2, panelY + unit * 13);
 
   const direction = gameState.tiltAngle > 0.1
     ? "RIGHT LOW"
