@@ -695,24 +695,34 @@ function drawTitleCard(unit) {
   context.textBaseline = "top";
   context.fillStyle = "#e5c785";
   context.font = `700 ${unit * 9}px system-ui, sans-serif`;
-  context.fillText("LEVEL 1  /  COASTAL OPTICS", margin + unit * 14, margin + unit * 9);
+  context.fillText(
+    gameState.level === 2 ? "LEVEL 2  /  ADVANCED OPTICS" : "LEVEL 1  /  COASTAL OPTICS",
+    margin + unit * 14,
+    margin + unit * 9
+  );
   context.fillStyle = "#f3eee1";
   context.font = `700 ${unit * 17}px system-ui, sans-serif`;
   context.fillText("THE FRESNEL LIGHTHOUSE", margin + unit * 14, margin + unit * 24);
 }
 
-function drawLevelOneCard(unit) {
+function drawLevelCard(unit) {
   const margin = unit * 24;
   const cardScale = Math.max(unit, 0.7);
   const cardX = margin;
   const cardY = margin + unit * 55;
   const cardWidth = Math.min(gameState.width * 0.68, cardScale * 360);
   const cardHeight = cardScale * 86;
-  const tutorialLines = gameState.tutorialStep === 0
-    ? ["Drag both bobs inward until near zero.", "Keys: select 1/2, nudge with ,/."]
-    : gameState.tutorialStep === 1
-      ? ["Hold W/↑ to move cargo up the grade.", "Use A/D or ←/→ to keep readings green."]
-      : ["Cargo delivered safely — level clear.", "No fog or wind hazards in this level."];
+  const tutorialLines = gameState.level === 2
+    ? gameState.isComplete
+      ? ["LEVEL 2 CLEAR — ALL TOKENS SECURED.", `TIME ${Math.ceil(gameState.levelTime + gameState.timePenalty)}s  ·  PENALTY +${gameState.timePenalty}s`]
+      : ["Balance all 3 nodes (select with 1–3).", "Collect 2 tokens: click one or press E."]
+    : gameState.isComplete
+      ? ["LEVEL 1 CLEAR — PRESS 2 FOR LEVEL 2.", "Press R to replay Level 1."]
+      : gameState.tutorialStep === 0
+        ? ["Drag both bobs inward until near zero.", "Keys: select 1/2, nudge with ,/."]
+        : gameState.tutorialStep === 1
+          ? ["Hold W/↑ to move cargo up the grade.", "Use A/D or ←/→ to keep readings green."]
+          : ["Cargo delivered safely — level clear.", "No fog or wind hazards in this level."];
 
   context.save();
   context.fillStyle = "rgba(24, 55, 59, 0.9)";
@@ -734,7 +744,10 @@ function drawLevelOneCard(unit) {
 
   context.fillStyle = "#b8d5ca";
   context.font = `600 ${Math.max(7, cardScale * 7)}px system-ui, sans-serif`;
-  context.fillText("HAZARDS  SEA FOG / REFRACTION OFF  ·  WIND OFF", cardX + cardScale * 10, cardY + cardScale * 70);
+  const hazardText = gameState.level === 2
+    ? gameState.windActive ? "WIND GUSTS ACTIVE  ·  RECOVER FALLEN TOKENS" : "WIND GUSTS PERIODIC  ·  OPEN LEDGES UNSAFE"
+    : "HAZARDS  SEA FOG / REFRACTION OFF  ·  WIND OFF";
+  context.fillText(hazardText, cardX + cardScale * 10, cardY + cardScale * 70);
   context.restore();
 }
 
@@ -1057,8 +1070,9 @@ function render() {
   drawStudyBoard(unit);
   drawLighthouse(unit);
   drawCargoLoad(unit);
+  drawLevelTwoTokens(unit);
   drawTitleCard(unit);
-  drawLevelOneCard(unit);
+  drawLevelCard(unit);
   drawInclinometer(unit);
 }
 
