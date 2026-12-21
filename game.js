@@ -63,7 +63,7 @@ function update(deltaTime) {
   const routePosition = getRoutePosition(gameState.loadProgress);
   gameState.routePosition = routePosition;
   gameState.loadGrade = routePosition.gradeDegrees;
-  gameState.loadImbalance = gameState.loadProgress * 2 - gameState.loadGrade * 0.14;
+  gameState.loadImbalance = gameState.loadProgress * 2 - gameState.loadGrade * 0.2;
 
   const targetVelocity = gameState.isTipped || gameState.isComplete
     ? 0
