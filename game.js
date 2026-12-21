@@ -120,7 +120,7 @@ function update(deltaTime) {
 function showInteractionFeedback(message, type = "info") {
   gameState.interactionMessage = message;
   gameState.interactionFeedback = type;
-  gameState.feedbackTimer = 1.2;
+  gameState.feedbackTimer = 3;
 }
 
 function moveNode(index, requestedPosition) {
