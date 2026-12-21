@@ -10,7 +10,14 @@ const gameState = {
   height: 0,
   elapsedTime: 0,
   frameCount: 0,
-  running: true
+  running: true,
+  tiltAngle: 9.5,
+  tiltVelocity: 0,
+  inputDirection: 0,
+  nodeReadings: [9.5, 9.5],
+  isBalanced: false,
+  controlButtons: [],
+  activePointerId: null
 };
 
 let previousFrameTime = 0;
@@ -29,6 +36,16 @@ function resizeCanvas() {
 function update(deltaTime) {
   gameState.elapsedTime += deltaTime;
   gameState.frameCount += 1;
+  const targetVelocity = gameState.inputDirection * 18;
+  gameState.tiltVelocity += (targetVelocity - gameState.tiltVelocity) * Math.min(1, deltaTime * 8);
+  gameState.tiltAngle = Math.max(-25, Math.min(25, gameState.tiltAngle + gameState.tiltVelocity * deltaTime));
+
+  if (Math.abs(gameState.tiltAngle) === 25) {
+    gameState.tiltVelocity = 0;
+  }
+
+  gameState.nodeReadings = [gameState.tiltAngle + 0.15, gameState.tiltAngle - 0.15];
+  gameState.isBalanced = gameState.nodeReadings.every(reading => Math.abs(reading) <= 1.15);
 }
 
 function drawPolygon(points, fillStyle, strokeStyle, lineWidth = 1) {
@@ -283,6 +300,153 @@ function drawTitleCard(unit) {
   context.fillText("THE FRESNEL LIGHTHOUSE", margin + unit * 14, margin + unit * 24);
 }
 
+function drawInclinometer(unit) {
+  const panelWidth = Math.min(
+    gameState.width * 0.94,
+    Math.max(gameState.width * 0.38, unit * 360)
+  );
+  const panelHeight = unit * 190;
+  const panelX = gameState.width - panelWidth - unit * 18;
+  const panelY = gameState.height - panelHeight - unit * 18;
+  const angle = gameState.tiltAngle * Math.PI / 180;
+  const centerX = panelX + panelWidth / 2;
+  const centerY = panelY + unit * 80;
+  const halfLength = panelWidth * 0.27;
+  const bobLength = unit * 18;
+  const leftNode = {
+    x: centerX - halfLength * Math.cos(angle),
+    y: centerY - halfLength * Math.sin(angle)
+  };
+  const rightNode = {
+    x: centerX + halfLength * Math.cos(angle),
+    y: centerY + halfLength * Math.sin(angle)
+  };
+  const buttonHeight = Math.max(unit * 25, 22);
+  const buttonGap = unit * 8;
+  const buttonWidth = (panelWidth - unit * 36 - buttonGap) / 2;
+  const buttonY = panelY + panelHeight - buttonHeight - unit * 10;
+
+  context.fillStyle = "rgba(25, 47, 45, 0.94)";
+  context.fillRect(panelX, panelY, panelWidth, panelHeight);
+  context.strokeStyle = "rgba(242, 211, 151, 0.8)";
+  context.lineWidth = Math.max(1, unit * 1.5);
+  context.strokeRect(panelX, panelY, panelWidth, panelHeight);
+
+  context.textAlign = "left";
+  context.textBaseline = "middle";
+  context.fillStyle = "#f3e5c4";
+  context.font = `700 ${Math.max(9, unit * 10)}px system-ui, sans-serif`;
+  context.fillText("TWO-NODE BEACON INCLINOMETER", panelX + unit * 11, panelY + unit * 13);
+
+  const statusWidth = unit * 72;
+  const statusX = panelX + panelWidth - statusWidth - unit * 9;
+  context.fillStyle = gameState.isBalanced ? "#6fb789" : "#b66b4f";
+  context.fillRect(statusX, panelY + unit * 5, statusWidth, unit * 16);
+  context.fillStyle = "#122b2d";
+  context.textAlign = "center";
+  context.font = `800 ${Math.max(8, unit * 8)}px system-ui, sans-serif`;
+  context.fillText(gameState.isBalanced ? "BALANCED" : "LEVEL THE RIG", statusX + statusWidth / 2, panelY + unit * 13);
+
+  const direction = gameState.tiltAngle > 0.1
+    ? "RIGHT LOW"
+    : gameState.tiltAngle < -0.1
+      ? "LEFT LOW"
+      : "LEVEL";
+  context.textAlign = "left";
+  context.fillStyle = "#f3d58c";
+  context.font = `700 ${Math.max(11, unit * 13)}px system-ui, sans-serif`;
+  context.fillText(`${gameState.tiltAngle > 0 ? "+" : ""}${gameState.tiltAngle.toFixed(1)}°  ${direction}`, panelX + unit * 11, panelY + unit * 30);
+
+  context.textAlign = "center";
+  context.fillStyle = "#b8d5ca";
+  context.font = `600 ${Math.max(8, unit * 8)}px system-ui, sans-serif`;
+  context.fillText(`NODE 1  ${gameState.nodeReadings[0].toFixed(1)}°`, leftNode.x, panelY + unit * 47);
+  context.fillText(`NODE 2  ${gameState.nodeReadings[1].toFixed(1)}°`, rightNode.x, panelY + unit * 47);
+
+  context.save();
+  context.setLineDash([unit * 4, unit * 4]);
+  context.strokeStyle = "rgba(222, 235, 206, 0.45)";
+  context.lineWidth = unit;
+  context.beginPath();
+  context.moveTo(centerX - halfLength - unit * 8, centerY);
+  context.lineTo(centerX + halfLength + unit * 8, centerY);
+  context.stroke();
+  context.restore();
+
+  context.strokeStyle = "#c9ab72";
+  context.lineWidth = unit * 8;
+  context.lineCap = "round";
+  context.beginPath();
+  context.moveTo(leftNode.x, leftNode.y);
+  context.lineTo(rightNode.x, rightNode.y);
+  context.stroke();
+  context.strokeStyle = "#f1d89e";
+  context.lineWidth = unit * 3;
+  context.beginPath();
+  context.moveTo(leftNode.x, leftNode.y);
+  context.lineTo(rightNode.x, rightNode.y);
+  context.stroke();
+
+  context.strokeStyle = "#f3d58c";
+  context.lineWidth = unit * 2;
+  for (const node of [leftNode, rightNode]) {
+    context.beginPath();
+    context.moveTo(node.x, node.y);
+    context.lineTo(node.x, node.y + bobLength);
+    context.stroke();
+    context.fillStyle = "#d5b36c";
+    context.beginPath();
+    context.arc(node.x, node.y, unit * 5, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "#f3d58c";
+    context.beginPath();
+    context.moveTo(node.x, node.y + bobLength);
+    context.lineTo(node.x - unit * 5, node.y + bobLength - unit * 8);
+    context.lineTo(node.x + unit * 5, node.y + bobLength - unit * 8);
+    context.closePath();
+    context.fill();
+    context.fillStyle = "#fff0bd";
+    context.beginPath();
+    context.arc(node.x - unit, node.y + bobLength - unit * 5, unit * 1.5, 0, Math.PI * 2);
+    context.fill();
+  }
+
+  context.save();
+  context.translate(centerX, centerY);
+  context.rotate(angle);
+  context.fillStyle = "rgba(100, 210, 206, 0.75)";
+  context.strokeStyle = "#d3f0d7";
+  context.lineWidth = unit * 1.5;
+  context.beginPath();
+  context.moveTo(0, -unit * 12);
+  context.lineTo(-unit * 9, unit * 5);
+  context.lineTo(unit * 9, unit * 5);
+  context.closePath();
+  context.fill();
+  context.stroke();
+  context.restore();
+
+  gameState.controlButtons = [
+    { x: panelX + unit * 10, y: buttonY, width: buttonWidth, height: buttonHeight, direction: -1 },
+    { x: panelX + unit * 18 + buttonWidth, y: buttonY, width: buttonWidth, height: buttonHeight, direction: 1 }
+  ];
+
+  for (const [index, button] of gameState.controlButtons.entries()) {
+    context.fillStyle = gameState.inputDirection === button.direction
+      ? "#efcf83"
+      : "rgba(221, 204, 165, 0.18)";
+    context.fillRect(button.x, button.y, button.width, button.height);
+    context.strokeStyle = "#d6c393";
+    context.lineWidth = Math.max(1, unit);
+    context.strokeRect(button.x, button.y, button.width, button.height);
+    context.fillStyle = gameState.inputDirection === button.direction ? "#263d3b" : "#f2e8cf";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.font = `700 ${Math.max(8, unit * 9)}px system-ui, sans-serif`;
+    context.fillText(index === 0 ? "A / ←  TILT LEFT" : "TILT RIGHT  → / D", button.x + button.width / 2, button.y + button.height / 2);
+  }
+}
+
 function render() {
   const { width, height } = gameState;
   const unit = Math.min(
@@ -369,12 +533,7 @@ function render() {
   drawStudyBoard(unit);
   drawLighthouse(unit);
   drawTitleCard(unit);
-
-  context.fillStyle = "rgba(240, 218, 164, 0.9)";
-  context.font = `600 ${Math.max(9, unit * 10)}px system-ui, sans-serif`;
-  context.textAlign = "right";
-  context.textBaseline = "bottom";
-  context.fillText("LIGHT  •  ANGLE  •  REFRACTION", width - unit * 24, height - unit * 18);
+  drawInclinometer(unit);
 }
 
 function gameLoop(timestamp) {
@@ -393,5 +552,56 @@ function gameLoop(timestamp) {
 }
 
 window.addEventListener("resize", resizeCanvas);
+window.addEventListener("keydown", event => {
+  const key = event.key.toLowerCase();
+  if (key === "arrowleft" || key === "a") {
+    event.preventDefault();
+    gameState.inputDirection = -1;
+  } else if (key === "arrowright" || key === "d") {
+    event.preventDefault();
+    gameState.inputDirection = 1;
+  } else if (key === "r") {
+    gameState.tiltAngle = 0;
+    gameState.tiltVelocity = 0;
+    gameState.inputDirection = 0;
+  }
+});
+window.addEventListener("keyup", event => {
+  const key = event.key.toLowerCase();
+  if ((key === "arrowleft" || key === "a") && gameState.inputDirection === -1) {
+    gameState.inputDirection = 0;
+  } else if ((key === "arrowright" || key === "d") && gameState.inputDirection === 1) {
+    gameState.inputDirection = 0;
+  }
+});
+window.addEventListener("blur", () => {
+  gameState.inputDirection = 0;
+});
+canvas.addEventListener("pointerdown", event => {
+  const bounds = canvas.getBoundingClientRect();
+  const x = event.clientX - bounds.left;
+  const y = event.clientY - bounds.top;
+  const button = gameState.controlButtons.find(control =>
+    x >= control.x && x <= control.x + control.width &&
+    y >= control.y && y <= control.y + control.height
+  );
+
+  if (!button) {
+    return;
+  }
+
+  event.preventDefault();
+  gameState.inputDirection = button.direction;
+  gameState.activePointerId = event.pointerId;
+  canvas.setPointerCapture(event.pointerId);
+});
+function endPointerControl(event) {
+  if (gameState.activePointerId === event.pointerId) {
+    gameState.inputDirection = 0;
+    gameState.activePointerId = null;
+  }
+}
+canvas.addEventListener("pointerup", endPointerControl);
+canvas.addEventListener("pointercancel", endPointerControl);
 resizeCanvas();
 window.requestAnimationFrame(gameLoop);

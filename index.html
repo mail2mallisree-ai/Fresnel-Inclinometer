@@ -10,9 +10,14 @@
   </head>
   <body>
     <main>
-      <canvas id="game-canvas" aria-label="Fresnel Inclinometer game">
+      <canvas id="game-canvas" aria-label="Fresnel Inclinometer game" aria-describedby="game-instructions" tabindex="0">
         Your browser does not support the HTML canvas.
       </canvas>
+      <p class="visually-hidden" id="game-instructions">
+        Use the left and right arrow keys or A and D to tilt the two-node inclinometer.
+        Hold a direction to adjust the instrument, then release when both node readings are balanced.
+        Press R to reset the tilt.
+      </p>
     </main>
   </body>
 </html>
