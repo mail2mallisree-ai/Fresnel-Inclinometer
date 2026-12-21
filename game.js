@@ -752,7 +752,11 @@ function drawLevelCard(unit) {
   context.textBaseline = "middle";
   context.fillStyle = "#efcf83";
   context.font = `800 ${Math.max(8, cardScale * 9)}px system-ui, sans-serif`;
-  context.fillText("LEVEL 1  ·  FIRST LIGHT", cardX + cardScale * 10, cardY + cardScale * 12);
+  context.fillText(
+    gameState.level === 2 ? "LEVEL 2  ·  GUST CHALLENGE" : "LEVEL 1  ·  FIRST LIGHT",
+    cardX + cardScale * 10,
+    cardY + cardScale * 12
+  );
 
   context.fillStyle = "#f3eee1";
   context.font = `600 ${Math.max(8, cardScale * 8)}px system-ui, sans-serif`;
