@@ -598,7 +598,7 @@ function drawInclinometer(unit) {
   context.fillText(
     gameState.feedbackTimer > 0
       ? gameState.interactionMessage
-      : `LOAD  ${Math.round(gameState.loadProgress * 100)}%`,
+      : `LOAD  ${Math.round(gameState.loadProgress * 100)}%  •  DRAG BOBS`,
     panelX + unit * 11,
     panelY + unit * 48
   );
@@ -622,8 +622,8 @@ function drawInclinometer(unit) {
   context.textAlign = "center";
   context.fillStyle = "#b8d5ca";
   context.font = `600 ${Math.max(8, unit * 8)}px system-ui, sans-serif`;
-  context.fillText(`NODE 1  ${gameState.nodeReadings[0].toFixed(1)}°`, leftNode.x, Math.min(leftNode.y, rightNode.y) - unit * 9);
-  context.fillText(`NODE 2  ${gameState.nodeReadings[1].toFixed(1)}°`, rightNode.x, Math.min(leftNode.y, rightNode.y) - unit * 9);
+  context.fillText(`NODE 1  ${gameState.nodeReadings[0].toFixed(1)}°`, panelX + panelWidth * 0.25, panelY + unit * 72);
+  context.fillText(`NODE 2  ${gameState.nodeReadings[1].toFixed(1)}°`, panelX + panelWidth * 0.75, panelY + unit * 72);
 
   context.save();
   context.setLineDash([unit * 4, unit * 4]);
@@ -845,6 +845,8 @@ function resetGame() {
   gameState.bobPositions = [0.3, 0.7];
   gameState.selectedNode = null;
   gameState.draggedNode = null;
+  gameState.activePointerId = null;
+  gameState.activePointerAction = null;
   gameState.interactionMessage = "";
   gameState.feedbackTimer = 0;
 }
@@ -955,7 +957,7 @@ canvas.addEventListener("pointermove", event => {
   const x = event.clientX - bounds.left;
   const y = event.clientY - bounds.top;
 
-  if (gameState.activePointerId === event.pointerId && gameState.activePointerAction === "drag-node") {
+  if (gameState.activePointerId === event.pointerId && gameState.activePointerAction === "drag-node" && gameState.draggedNode !== null) {
     const start = gameState.beamStart;
     const end = gameState.beamEnd;
     const dx = end.x - start.x;
@@ -977,7 +979,9 @@ function endPointerControl(event) {
     if (gameState.activePointerAction === "drag-node") {
       const node = gameState.draggedNode;
       gameState.draggedNode = null;
-      showInteractionFeedback(`NODE ${node + 1} SET  ${Math.round(gameState.bobPositions[node] * 100)}%`, "success");
+      if (gameState.interactionFeedback !== "error" || gameState.feedbackTimer <= 0) {
+        showInteractionFeedback(`NODE ${node + 1} SET  ${Math.round(gameState.bobPositions[node] * 100)}%`, "success");
+      }
       canvas.style.cursor = "grab";
     } else if (gameState.activePointerAction === "balance") {
       gameState.inputDirection = 0;
