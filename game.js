@@ -919,14 +919,14 @@ function drawInclinometer(unit) {
   context.lineWidth = unit * 8;
   context.lineCap = "round";
   context.beginPath();
-  context.moveTo(leftNode.x, leftNode.y);
-  context.lineTo(rightNode.x, rightNode.y);
+  context.moveTo(nodes[0].x, nodes[0].y);
+  context.lineTo(nodes[nodes.length - 1].x, nodes[nodes.length - 1].y);
   context.stroke();
   context.strokeStyle = "#f1d89e";
   context.lineWidth = unit * 3;
   context.beginPath();
-  context.moveTo(leftNode.x, leftNode.y);
-  context.lineTo(rightNode.x, rightNode.y);
+  context.moveTo(nodes[0].x, nodes[0].y);
+  context.lineTo(nodes[nodes.length - 1].x, nodes[nodes.length - 1].y);
   context.stroke();
 
   context.strokeStyle = "#f3d58c";
