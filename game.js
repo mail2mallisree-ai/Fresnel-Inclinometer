@@ -112,7 +112,7 @@ function createLevelTwoTokens() {
 }
 
 function updateWindTokens(deltaTime) {
-  if (gameState.level !== 2) {
+  if (gameState.level !== 2 || gameState.isTipped || gameState.isComplete) {
     gameState.windActive = false;
     return;
   }
@@ -870,10 +870,10 @@ function drawInclinometer(unit) {
     ? "LOAD TIPPED"
     : gameState.isComplete
       ? gameState.level === 2 ? "STAGE CLEAR" : "GRADE CLEAR"
-      : gameState.level === 2 && gameState.windActive
-        ? "WIND GUST"
       : gameState.isTippingRisk
         ? "TIP RISK"
+        : gameState.level === 2 && gameState.windActive
+          ? "WIND GUST"
         : gameState.isUnbalanced
           ? "LOAD SHIFT"
           : "LOAD SAFE";
@@ -881,13 +881,13 @@ function drawInclinometer(unit) {
   const statusX = panelX + panelWidth - statusWidth - unit * 9;
   context.fillStyle = gameState.isTipped
     ? "#d45d4d"
-    : gameState.level === 2 && gameState.windActive
-      ? "#528d89"
-      : gameState.isComplete || !gameState.isUnbalanced
-      ? "#6fb789"
-      : gameState.isTippingRisk
-        ? "#d78d4d"
-        : "#c99b54";
+    : gameState.isTippingRisk
+      ? "#d78d4d"
+      : gameState.level === 2 && gameState.windActive
+        ? "#528d89"
+        : gameState.isComplete || !gameState.isUnbalanced
+          ? "#6fb789"
+          : "#c99b54";
   context.fillRect(statusX, panelY + unit * 5, statusWidth, unit * 16);
   context.fillStyle = "#122b2d";
   context.textAlign = "center";
