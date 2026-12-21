@@ -498,10 +498,44 @@ function drawTitleCard(unit) {
   context.textBaseline = "top";
   context.fillStyle = "#e5c785";
   context.font = `700 ${unit * 9}px system-ui, sans-serif`;
-  context.fillText("FIELD STUDY 01  /  COASTAL OPTICS", margin + unit * 14, margin + unit * 9);
+  context.fillText("LEVEL 1  /  COASTAL OPTICS", margin + unit * 14, margin + unit * 9);
   context.fillStyle = "#f3eee1";
   context.font = `700 ${unit * 17}px system-ui, sans-serif`;
   context.fillText("THE FRESNEL LIGHTHOUSE", margin + unit * 14, margin + unit * 24);
+}
+
+function drawLevelOneCard(unit) {
+  const margin = unit * 24;
+  const cardX = margin;
+  const cardY = margin + unit * 55;
+  const cardWidth = Math.min(gameState.width * 0.68, unit * 360);
+  const cardHeight = unit * 86;
+  const tutorialLines = gameState.tutorialStep === 0
+    ? ["Drag bobs inward (keys: 1/2, then ,/.).", "Get both node readings into green."]
+    : gameState.tutorialStep === 1
+      ? ["Hold W/↑ to move cargo up the grade.", "Use A/D or ←/→ to keep readings green."]
+      : ["Cargo delivered safely — level clear.", "No fog or wind hazards in this level."];
+
+  context.fillStyle = "rgba(24, 55, 59, 0.9)";
+  context.fillRect(cardX, cardY, cardWidth, cardHeight);
+  context.strokeStyle = "rgba(239, 207, 131, 0.8)";
+  context.lineWidth = Math.max(1, unit);
+  context.strokeRect(cardX, cardY, cardWidth, cardHeight);
+
+  context.textAlign = "left";
+  context.textBaseline = "middle";
+  context.fillStyle = "#efcf83";
+  context.font = `800 ${Math.max(8, unit * 9)}px system-ui, sans-serif`;
+  context.fillText("LEVEL 1  ·  FIRST LIGHT", cardX + unit * 10, cardY + unit * 12);
+
+  context.fillStyle = "#f3eee1";
+  context.font = `600 ${Math.max(8, unit * 8)}px system-ui, sans-serif`;
+  context.fillText(tutorialLines[0], cardX + unit * 10, cardY + unit * 30);
+  context.fillText(tutorialLines[1], cardX + unit * 10, cardY + unit * 44);
+
+  context.fillStyle = "#b8d5ca";
+  context.font = `600 ${Math.max(7, unit * 7)}px system-ui, sans-serif`;
+  context.fillText("HAZARDS  SEA FOG / REFRACTION OFF  ·  WIND OFF", cardX + unit * 10, cardY + unit * 70);
 }
 
 function drawInclinometer(unit) {
@@ -818,6 +852,7 @@ function render() {
   drawLighthouse(unit);
   drawCargoLoad(unit);
   drawTitleCard(unit);
+  drawLevelOneCard(unit);
   drawInclinometer(unit);
 }
 
