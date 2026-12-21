@@ -39,6 +39,14 @@ const gameState = {
   windTime: 0,
   windActive: false,
   windDirection: 1,
+  fogTime: 0,
+  fogChallengeActive: false,
+  fogChallengeTimer: 0,
+  fogNextWaveAt: 7,
+  fogChallengeCount: 0,
+  fogTargets: [],
+  fogRefractionOffsets: [],
+  fogOverwhelm: 0,
   timePenalty: 0,
   lastCheckpoint: { progress: 0, x: 0.26, y: 0.84 },
   tippingTime: 0,
@@ -81,6 +89,15 @@ const LEVEL_TWO_CHECKPOINTS = [
   { progress: 0, x: 0.26, y: 0.84 },
   { progress: 0.36, x: 0.39, y: 0.70 },
   { progress: 0.72, x: 0.50, y: 0.52 }
+];
+
+const FOG_CHALLENGE_DURATION = 4;
+const FOG_WAVE_INTERVAL = 13;
+const FOG_OVERWHELM_LIMIT = 3;
+const FOG_TARGET_PATTERNS = [
+  [0.32, 0.48, 0.64],
+  [0.36, 0.52, 0.68],
+  [0.40, 0.56, 0.68]
 ];
 
 let previousFrameTime = 0;
