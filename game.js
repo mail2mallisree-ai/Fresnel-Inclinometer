@@ -539,6 +539,30 @@ function drawSwitchbackTrail(unit) {
     context.textAlign = "center";
     context.textBaseline = "bottom";
     context.fillText("TOKEN RECOVERY PLATFORM", recoveryX + recoveryWidth / 2, recoveryY - unit * 2);
+
+    for (const [index, checkpoint] of LEVEL_TWO_CHECKPOINTS.entries()) {
+      const checkpointX = checkpoint.x * gameState.width;
+      const checkpointY = checkpoint.y * gameState.height;
+      const isCurrentCheckpoint = checkpoint.progress === gameState.lastCheckpoint.progress;
+      context.strokeStyle = isCurrentCheckpoint ? "#f3d58c" : "#b9d8c6";
+      context.lineWidth = Math.max(1, unit);
+      context.beginPath();
+      context.moveTo(checkpointX, checkpointY - unit * 2);
+      context.lineTo(checkpointX, checkpointY - unit * 16);
+      context.stroke();
+      context.fillStyle = isCurrentCheckpoint ? "#f3d58c" : "#b9d8c6";
+      context.beginPath();
+      context.moveTo(checkpointX, checkpointY - unit * 16);
+      context.lineTo(checkpointX + unit * 10, checkpointY - unit * 12);
+      context.lineTo(checkpointX, checkpointY - unit * 8);
+      context.closePath();
+      context.fill();
+      context.fillStyle = "#f3d58c";
+      context.font = `700 ${Math.max(6, unit * 6)}px system-ui, sans-serif`;
+      context.textAlign = "left";
+      context.textBaseline = "bottom";
+      context.fillText(`CP${index + 1}`, checkpointX + unit * 3, checkpointY - unit * 17);
+    }
   }
 }
 
