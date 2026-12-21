@@ -1093,19 +1093,30 @@ function gameLoop(timestamp) {
 
 window.addEventListener("resize", resizeCanvas);
 function resetGame() {
+  const isLevelTwo = gameState.level === 2;
   gameState.tiltAngle = 0;
   gameState.tiltVelocity = 0;
   gameState.balanceAdjustment = 0;
   gameState.inputDirection = 0;
   gameState.loadDirection = 0;
   gameState.loadProgress = 0;
+  gameState.levelTime = 0;
   gameState.loadGrade = 0;
   gameState.loadImbalance = 0;
+  gameState.tokens = isLevelTwo ? createLevelTwoTokens() : [];
+  gameState.tokensCollected = 0;
+  gameState.windTime = 0;
+  gameState.windActive = false;
+  gameState.windDirection = 1;
+  gameState.timePenalty = 0;
+  gameState.lastCheckpoint = LEVEL_TWO_CHECKPOINTS[0];
   gameState.tippingTime = 0;
   gameState.isTippingRisk = false;
   gameState.isTipped = false;
   gameState.isComplete = false;
-  gameState.bobPositions = [0.24, 0.76];
+  gameState.isBalanced = false;
+  gameState.bobPositions = isLevelTwo ? [0.2, 0.5, 0.8] : [0.24, 0.76];
+  gameState.nodeReadings = isLevelTwo ? [-2.1, 0, 2.1] : [-1.3, 1.3];
   gameState.hasRepositionedBob = false;
   gameState.tutorialStep = 0;
   gameState.selectedNode = null;
@@ -1116,23 +1127,45 @@ function resetGame() {
   gameState.feedbackTimer = 0;
 }
 
+function startLevelTwo() {
+  if (!gameState.level2Unlocked) {
+    return;
+  }
+
+  gameState.level = 2;
+  resetGame();
+  showInteractionFeedback("LEVEL 2 — THREE-NODE CHALLENGE", "info");
+}
+
 window.addEventListener("keydown", event => {
   const key = event.key.toLowerCase();
   if (key === "r") {
     resetGame();
     return;
   }
+  if (key === "2" && gameState.isComplete && gameState.level === 1 && gameState.level2Unlocked) {
+    startLevelTwo();
+    return;
+  }
   if (gameState.isTipped || gameState.isComplete) {
     return;
   }
 
-  if (key === "1" || key === "2") {
+  if (/^[1-3]$/.test(key) && Number(key) <= gameState.bobPositions.length) {
     gameState.selectedNode = Number(key) - 1;
     showInteractionFeedback(`NODE ${key} SELECTED`, "info");
+  } else if (key === "e" && gameState.level === 2) {
+    const token = gameState.tokens.find(item => item.state === "recovery")
+      || gameState.tokens.find(item => item.state === "ledge");
+    if (token) {
+      collectToken(token);
+    } else {
+      showInteractionFeedback("NO TOKEN READY TO RECOVER", "info");
+    }
   } else if (key === "," || key === ".") {
     event.preventDefault();
     if (gameState.selectedNode === null) {
-      showInteractionFeedback("SELECT NODE 1 OR 2 FIRST", "warning");
+      showInteractionFeedback(`SELECT NODE 1–${gameState.bobPositions.length} FIRST`, "warning");
     } else {
       const step = key === "," ? -0.04 : 0.04;
       moveNode(gameState.selectedNode, gameState.bobPositions[gameState.selectedNode] + step);
