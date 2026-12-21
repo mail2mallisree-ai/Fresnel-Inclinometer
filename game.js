@@ -434,14 +434,14 @@ function drawInclinometer(unit) {
     gameState.width * 0.94,
     Math.max(gameState.width * 0.38, unit * 360)
   );
-  const panelHeight = unit * 190;
+  const panelHeight = unit * 230;
   const panelX = gameState.width - panelWidth - unit * 18;
   const panelY = gameState.height - panelHeight - unit * 18;
   const angle = gameState.tiltAngle * Math.PI / 180;
   const centerX = panelX + panelWidth / 2;
-  const centerY = panelY + unit * 80;
-  const halfLength = panelWidth * 0.27;
-  const bobLength = unit * 18;
+  const centerY = panelY + unit * 100;
+  const halfLength = panelWidth * 0.2;
+  const bobLength = unit * 13;
   const leftNode = {
     x: centerX - halfLength * Math.cos(angle),
     y: centerY - halfLength * Math.sin(angle)
@@ -450,10 +450,11 @@ function drawInclinometer(unit) {
     x: centerX + halfLength * Math.cos(angle),
     y: centerY + halfLength * Math.sin(angle)
   };
-  const buttonHeight = Math.max(unit * 25, 22);
-  const buttonGap = unit * 8;
-  const buttonWidth = (panelWidth - unit * 36 - buttonGap) / 2;
-  const buttonY = panelY + panelHeight - buttonHeight - unit * 10;
+  const buttonHeight = Math.max(unit * 24, 22);
+  const buttonGap = unit * 5;
+  const buttonWidth = (panelWidth - unit * 28 - buttonGap) / 2;
+  const firstButtonY = panelY + panelHeight - buttonHeight * 2 - buttonGap - unit * 9;
+  const secondButtonY = firstButtonY + buttonHeight + buttonGap;
 
   context.fillStyle = "rgba(25, 47, 45, 0.94)";
   context.fillRect(panelX, panelY, panelWidth, panelHeight);
@@ -467,14 +468,29 @@ function drawInclinometer(unit) {
   context.font = `700 ${Math.max(9, unit * 10)}px system-ui, sans-serif`;
   context.fillText("TWO-NODE INCLINOMETER", panelX + unit * 11, panelY + unit * 13);
 
-  const statusWidth = unit * 68;
+  const statusText = gameState.isTipped
+    ? "LOAD TIPPED"
+    : gameState.isComplete
+      ? "GRADE CLEAR"
+      : gameState.isTippingRisk
+        ? "TIP RISK"
+        : gameState.isUnbalanced
+          ? "LOAD SHIFT"
+          : "LOAD SAFE";
+  const statusWidth = unit * 90;
   const statusX = panelX + panelWidth - statusWidth - unit * 9;
-  context.fillStyle = gameState.isBalanced ? "#6fb789" : "#b66b4f";
+  context.fillStyle = gameState.isTipped
+    ? "#d45d4d"
+    : gameState.isComplete || !gameState.isUnbalanced
+      ? "#6fb789"
+      : gameState.isTippingRisk
+        ? "#d78d4d"
+        : "#c99b54";
   context.fillRect(statusX, panelY + unit * 5, statusWidth, unit * 16);
   context.fillStyle = "#122b2d";
   context.textAlign = "center";
   context.font = `800 ${Math.max(8, unit * 8)}px system-ui, sans-serif`;
-  context.fillText(gameState.isBalanced ? "BALANCED" : "TILTED", statusX + statusWidth / 2, panelY + unit * 13);
+  context.fillText(statusText, statusX + statusWidth / 2, panelY + unit * 13);
 
   const direction = gameState.tiltAngle > 0.1
     ? "RIGHT LOW"
@@ -485,12 +501,32 @@ function drawInclinometer(unit) {
   context.fillStyle = "#f3d58c";
   context.font = `700 ${Math.max(11, unit * 13)}px system-ui, sans-serif`;
   context.fillText(`${gameState.tiltAngle > 0 ? "+" : ""}${gameState.tiltAngle.toFixed(1)}°  ${direction}`, panelX + unit * 11, panelY + unit * 30);
+  context.textAlign = "right";
+  context.fillStyle = gameState.isBalanced ? "#9bd5a9" : "#f1aa7d";
+  context.font = `700 ${Math.max(8, unit * 8)}px system-ui, sans-serif`;
+  context.fillText(gameState.isBalanced ? "GAUGE BALANCED" : "GAUGE OFF LEVEL", panelX + panelWidth - unit * 10, panelY + unit * 30);
+
+  context.textAlign = "left";
+  context.fillStyle = "#e7d7ad";
+  context.font = `600 ${Math.max(8, unit * 8)}px system-ui, sans-serif`;
+  context.fillText(`LOAD  ${Math.round(gameState.loadProgress * 100)}%`, panelX + unit * 11, panelY + unit * 48);
+  context.textAlign = "right";
+  context.fillText(`GRADE  ${Math.abs(gameState.loadGrade).toFixed(0)}°`, panelX + panelWidth - unit * 11, panelY + unit * 48);
+
+  const progressX = panelX + unit * 11;
+  const progressY = panelY + unit * 55;
+  const progressWidth = panelWidth - unit * 22;
+  const progressHeight = unit * 5;
+  context.fillStyle = "rgba(227, 233, 209, 0.2)";
+  context.fillRect(progressX, progressY, progressWidth, progressHeight);
+  context.fillStyle = gameState.isTipped ? "#d45d4d" : gameState.isComplete ? "#6fb789" : "#e4c47d";
+  context.fillRect(progressX, progressY, progressWidth * gameState.loadProgress, progressHeight);
 
   context.textAlign = "center";
   context.fillStyle = "#b8d5ca";
   context.font = `600 ${Math.max(8, unit * 8)}px system-ui, sans-serif`;
-  context.fillText(`NODE 1  ${gameState.nodeReadings[0].toFixed(1)}°`, leftNode.x, panelY + unit * 47);
-  context.fillText(`NODE 2  ${gameState.nodeReadings[1].toFixed(1)}°`, rightNode.x, panelY + unit * 47);
+  context.fillText(`NODE 1  ${gameState.nodeReadings[0].toFixed(1)}°`, leftNode.x, Math.min(leftNode.y, rightNode.y) - unit * 9);
+  context.fillText(`NODE 2  ${gameState.nodeReadings[1].toFixed(1)}°`, rightNode.x, Math.min(leftNode.y, rightNode.y) - unit * 9);
 
   context.save();
   context.setLineDash([unit * 4, unit * 4]);
@@ -556,23 +592,41 @@ function drawInclinometer(unit) {
   context.restore();
 
   gameState.controlButtons = [
-    { x: panelX + unit * 10, y: buttonY, width: buttonWidth, height: buttonHeight, direction: -1 },
-    { x: panelX + unit * 18 + buttonWidth, y: buttonY, width: buttonWidth, height: buttonHeight, direction: 1 }
+    { action: "balance", direction: -1, label: "A / ←  BALANCE", x: panelX + unit * 9, y: firstButtonY },
+    { action: "balance", direction: 1, label: "BALANCE  → / D", x: panelX + panelWidth - unit * 9 - buttonWidth, y: firstButtonY },
+    { action: "load", direction: -1, label: "S / ↓  LOAD BACK", x: panelX + unit * 9, y: secondButtonY },
+    { action: "load", direction: 1, label: "MOVE LOAD  ↑ / W", x: panelX + panelWidth - unit * 9 - buttonWidth, y: secondButtonY }
   ];
 
-  for (const [index, button] of gameState.controlButtons.entries()) {
-    context.fillStyle = gameState.inputDirection === button.direction
-      ? "#efcf83"
-      : "rgba(221, 204, 165, 0.18)";
+  for (const button of gameState.controlButtons) {
+    button.width = buttonWidth;
+    button.height = buttonHeight;
+    const activeDirection = button.action === "balance"
+      ? gameState.inputDirection
+      : gameState.loadDirection;
+    const disabled = gameState.isTipped || gameState.isComplete;
+    context.fillStyle = disabled
+      ? "rgba(221, 204, 165, 0.08)"
+      : activeDirection === button.direction
+        ? "#efcf83"
+        : "rgba(221, 204, 165, 0.18)";
     context.fillRect(button.x, button.y, button.width, button.height);
     context.strokeStyle = "#d6c393";
     context.lineWidth = Math.max(1, unit);
     context.strokeRect(button.x, button.y, button.width, button.height);
-    context.fillStyle = gameState.inputDirection === button.direction ? "#263d3b" : "#f2e8cf";
+    context.fillStyle = disabled ? "#8f9788" : activeDirection === button.direction ? "#263d3b" : "#f2e8cf";
     context.textAlign = "center";
     context.textBaseline = "middle";
-    context.font = `700 ${Math.max(8, unit * 9)}px system-ui, sans-serif`;
-    context.fillText(index === 0 ? "A / ←  TILT LEFT" : "TILT RIGHT  → / D", button.x + button.width / 2, button.y + button.height / 2);
+    context.font = `700 ${Math.max(8, unit * 8)}px system-ui, sans-serif`;
+    context.fillText(button.label, button.x + button.width / 2, button.y + button.height / 2);
+  }
+
+  if (gameState.isTipped || gameState.isComplete) {
+    context.fillStyle = gameState.isTipped ? "#ffb3a0" : "#b4e0b7";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.font = `800 ${Math.max(9, unit * 10)}px system-ui, sans-serif`;
+    context.fillText(gameState.isTipped ? "LOAD TIPPED — PRESS R TO RETRY" : "GRADE COMPLETE — LOAD SECURED", centerX, panelY + unit * 83);
   }
 }
 
