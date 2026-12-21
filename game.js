@@ -507,10 +507,11 @@ function drawTitleCard(unit) {
 
 function drawLevelOneCard(unit) {
   const margin = unit * 24;
+  const cardScale = Math.max(unit, 0.7);
   const cardX = margin;
   const cardY = margin + unit * 55;
-  const cardWidth = Math.min(gameState.width * 0.68, unit * 360);
-  const cardHeight = unit * 86;
+  const cardWidth = Math.min(gameState.width * 0.68, cardScale * 360);
+  const cardHeight = cardScale * 86;
   const tutorialLines = gameState.tutorialStep === 0
     ? ["Drag both bobs inward until near zero.", "Keys: select 1/2, nudge with ,/."]
     : gameState.tutorialStep === 1
@@ -526,17 +527,17 @@ function drawLevelOneCard(unit) {
   context.textAlign = "left";
   context.textBaseline = "middle";
   context.fillStyle = "#efcf83";
-  context.font = `800 ${Math.max(8, unit * 9)}px system-ui, sans-serif`;
-  context.fillText("LEVEL 1  ·  FIRST LIGHT", cardX + unit * 10, cardY + unit * 12);
+  context.font = `800 ${Math.max(8, cardScale * 9)}px system-ui, sans-serif`;
+  context.fillText("LEVEL 1  ·  FIRST LIGHT", cardX + cardScale * 10, cardY + cardScale * 12);
 
   context.fillStyle = "#f3eee1";
-  context.font = `600 ${Math.max(8, unit * 8)}px system-ui, sans-serif`;
-  context.fillText(tutorialLines[0], cardX + unit * 10, cardY + unit * 30);
-  context.fillText(tutorialLines[1], cardX + unit * 10, cardY + unit * 44);
+  context.font = `600 ${Math.max(8, cardScale * 8)}px system-ui, sans-serif`;
+  context.fillText(tutorialLines[0], cardX + cardScale * 10, cardY + cardScale * 30);
+  context.fillText(tutorialLines[1], cardX + cardScale * 10, cardY + cardScale * 44);
 
   context.fillStyle = "#b8d5ca";
-  context.font = `600 ${Math.max(7, unit * 7)}px system-ui, sans-serif`;
-  context.fillText("HAZARDS  SEA FOG / REFRACTION OFF  ·  WIND OFF", cardX + unit * 10, cardY + unit * 70);
+  context.font = `600 ${Math.max(7, cardScale * 7)}px system-ui, sans-serif`;
+  context.fillText("HAZARDS  SEA FOG / REFRACTION OFF  ·  WIND OFF", cardX + cardScale * 10, cardY + cardScale * 70);
 }
 
 function drawInclinometer(unit) {
