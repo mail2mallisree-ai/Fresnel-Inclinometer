@@ -15,7 +15,14 @@ const gameState = {
   tiltVelocity: 0,
   inputDirection: 0,
   balanceAdjustment: 0,
-  nodeReadings: [0, 0],
+  nodeReadings: [-1, 1],
+  bobPositions: [0.3, 0.7],
+  selectedNode: null,
+  draggedNode: null,
+  dragTargets: [],
+  interactionMessage: "",
+  interactionFeedback: "info",
+  feedbackTimer: 0,
   isBalanced: false,
   isUnbalanced: false,
   loadDirection: 0,
@@ -64,7 +71,9 @@ function update(deltaTime) {
   const routePosition = getRoutePosition(gameState.loadProgress);
   gameState.routePosition = routePosition;
   gameState.loadGrade = routePosition.gradeDegrees;
-  gameState.loadImbalance = gameState.loadProgress * 2 - gameState.loadGrade * 0.2;
+  const averageBobPosition = (gameState.bobPositions[0] + gameState.bobPositions[1]) / 2;
+  const bobImbalance = (averageBobPosition - 0.5) * 8;
+  gameState.loadImbalance = gameState.loadProgress * 2 - gameState.loadGrade * 0.2 + bobImbalance;
 
   const targetVelocity = gameState.isTipped || gameState.isComplete
     ? 0
@@ -72,9 +81,13 @@ function update(deltaTime) {
   gameState.tiltVelocity += (targetVelocity - gameState.tiltVelocity) * Math.min(1, deltaTime * 8);
   gameState.balanceAdjustment = Math.max(-25, Math.min(25, gameState.balanceAdjustment + gameState.tiltVelocity * deltaTime));
   gameState.tiltAngle = gameState.balanceAdjustment + gameState.loadImbalance;
-  gameState.nodeReadings = [gameState.tiltAngle + 0.15, gameState.tiltAngle - 0.15];
+  gameState.nodeReadings = [
+    gameState.tiltAngle + (gameState.bobPositions[0] - 0.5) * 5,
+    gameState.tiltAngle + (gameState.bobPositions[1] - 0.5) * 5
+  ];
   gameState.isBalanced = gameState.nodeReadings.every(reading => Math.abs(reading) <= 1.15);
   gameState.isUnbalanced = Math.abs(gameState.tiltAngle) > 3.5;
+  gameState.feedbackTimer = Math.max(0, gameState.feedbackTimer - deltaTime);
 
   const gradeMagnitude = Math.abs(gameState.loadGrade);
   const tipLimit = gradeMagnitude >= 45 ? 8.5 : gradeMagnitude >= 25 ? 11 : 16;
@@ -102,6 +115,34 @@ function update(deltaTime) {
   if (Math.abs(gameState.balanceAdjustment) === 25) {
     gameState.tiltVelocity = 0;
   }
+}
+
+function showInteractionFeedback(message, type = "info") {
+  gameState.interactionMessage = message;
+  gameState.interactionFeedback = type;
+  gameState.feedbackTimer = 1.2;
+}
+
+function moveNode(index, requestedPosition) {
+  const minPosition = 0.14;
+  const maxPosition = 0.86;
+  const minGap = 0.14;
+  const position = Math.max(minPosition, Math.min(maxPosition, requestedPosition));
+  const otherPosition = gameState.bobPositions[index === 0 ? 1 : 0];
+
+  if (Math.abs(position - otherPosition) < minGap) {
+    showInteractionFeedback("NODES MUST STAY APART", "error");
+    return false;
+  }
+
+  gameState.bobPositions[index] = position;
+  gameState.selectedNode = index;
+  if (position !== requestedPosition) {
+    showInteractionFeedback(`NODE ${index + 1} AT RAIL STOP`, "warning");
+  } else {
+    showInteractionFeedback(`NODE ${index + 1}  ${Math.round(position * 100)}%`, "success");
+  }
+  return true;
 }
 
 function getRoutePosition(progress) {
@@ -470,14 +511,28 @@ function drawInclinometer(unit) {
   const bobLength = unit * 13;
   const routePosition = gameState.routePosition || getRoutePosition(gameState.loadProgress);
   const upcomingGrade = getUpcomingGrade(routePosition.segmentIndex);
-  const leftNode = {
+  const beamStart = {
     x: centerX - halfLength * Math.cos(angle),
     y: centerY - halfLength * Math.sin(angle)
   };
-  const rightNode = {
+  const beamEnd = {
     x: centerX + halfLength * Math.cos(angle),
     y: centerY + halfLength * Math.sin(angle)
   };
+  const leftNode = {
+    x: beamStart.x + (beamEnd.x - beamStart.x) * gameState.bobPositions[0],
+    y: beamStart.y + (beamEnd.y - beamStart.y) * gameState.bobPositions[0]
+  };
+  const rightNode = {
+    x: beamStart.x + (beamEnd.x - beamStart.x) * gameState.bobPositions[1],
+    y: beamStart.y + (beamEnd.y - beamStart.y) * gameState.bobPositions[1]
+  };
+  gameState.beamStart = beamStart;
+  gameState.beamEnd = beamEnd;
+  gameState.dragTargets = [
+    { index: 0, x: leftNode.x, y: leftNode.y + bobLength },
+    { index: 1, x: rightNode.x, y: rightNode.y + bobLength }
+  ];
   const buttonHeight = Math.max(unit * 24, 22);
   const buttonGap = unit * 5;
   const buttonWidth = (panelWidth - unit * 28 - buttonGap) / 2;
@@ -537,7 +592,20 @@ function drawInclinometer(unit) {
   context.textAlign = "left";
   context.fillStyle = "#e7d7ad";
   context.font = `600 ${Math.max(8, unit * 8)}px system-ui, sans-serif`;
-  context.fillText(`LOAD  ${Math.round(gameState.loadProgress * 100)}%`, panelX + unit * 11, panelY + unit * 48);
+  context.fillStyle = gameState.feedbackTimer > 0
+    ? gameState.interactionFeedback === "error"
+      ? "#ff9d87"
+      : gameState.interactionFeedback === "success"
+        ? "#9bd5a9"
+        : "#f3d58c"
+    : "#e7d7ad";
+  context.fillText(
+    gameState.feedbackTimer > 0
+      ? gameState.interactionMessage
+      : `LOAD  ${Math.round(gameState.loadProgress * 100)}%`,
+    panelX + unit * 11,
+    panelY + unit * 48
+  );
   context.textAlign = "right";
   const gradeLabel = gameState.isTipped
     ? "PRESS R TO RETRY"
@@ -587,16 +655,18 @@ function drawInclinometer(unit) {
 
   context.strokeStyle = "#f3d58c";
   context.lineWidth = unit * 2;
-  for (const node of [leftNode, rightNode]) {
+  gameState.dragTargets = [];
+  for (const [index, node] of [leftNode, rightNode].entries()) {
     context.beginPath();
     context.moveTo(node.x, node.y);
     context.lineTo(node.x, node.y + bobLength);
     context.stroke();
-    context.fillStyle = "#d5b36c";
+    const isSelected = gameState.selectedNode === index || gameState.draggedNode === index;
+    context.fillStyle = isSelected ? "#ffe49a" : "#d5b36c";
     context.beginPath();
-    context.arc(node.x, node.y, unit * 5, 0, Math.PI * 2);
+    context.arc(node.x, node.y, unit * (isSelected ? 6 : 5), 0, Math.PI * 2);
     context.fill();
-    context.fillStyle = "#f3d58c";
+    context.fillStyle = isSelected ? "#ffe49a" : "#f3d58c";
     context.beginPath();
     context.moveTo(node.x, node.y + bobLength);
     context.lineTo(node.x - unit * 5, node.y + bobLength - unit * 8);
@@ -607,6 +677,7 @@ function drawInclinometer(unit) {
     context.beginPath();
     context.arc(node.x - unit, node.y + bobLength - unit * 5, unit * 1.5, 0, Math.PI * 2);
     context.fill();
+    gameState.dragTargets.push({ index, x: node.x, y: node.y + bobLength });
   }
 
   context.save();
