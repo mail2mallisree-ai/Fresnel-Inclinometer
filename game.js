@@ -326,13 +326,19 @@ function drawSwitchbackTrail(unit) {
 
 function drawCargoLoad(unit) {
   const position = gameState.routePosition || getRoutePosition(gameState.loadProgress);
+  let cartAngle = position.angle;
+  if (cartAngle > Math.PI / 2) {
+    cartAngle -= Math.PI;
+  } else if (cartAngle < -Math.PI / 2) {
+    cartAngle += Math.PI;
+  }
   const cargoTilt = gameState.isTipped
     ? Math.sign(gameState.tiltAngle || -1) * 0.75
     : gameState.tiltAngle * Math.PI / 180 * 0.45;
 
   context.save();
   context.translate(position.x, position.y);
-  context.rotate(position.angle);
+  context.rotate(cartAngle);
   context.strokeStyle = "#342f2b";
   context.lineWidth = unit * 2;
   for (const wheelX of [-unit * 15, unit * 15]) {
