@@ -15,8 +15,10 @@ const gameState = {
   tiltVelocity: 0,
   inputDirection: 0,
   balanceAdjustment: 0,
-  nodeReadings: [-1, 1],
-  bobPositions: [0.3, 0.7],
+  nodeReadings: [-1.3, 1.3],
+  bobPositions: [0.24, 0.76],
+  hasRepositionedBob: false,
+  tutorialStep: 0,
   selectedNode: null,
   draggedNode: null,
   dragTargets: [],
@@ -88,6 +90,10 @@ function update(deltaTime) {
   gameState.isBalanced = gameState.nodeReadings.every(reading => Math.abs(reading) <= 1.15);
   gameState.isUnbalanced = Math.abs(gameState.tiltAngle) > 3.5;
   gameState.feedbackTimer = Math.max(0, gameState.feedbackTimer - deltaTime);
+  if (gameState.tutorialStep === 0 && gameState.hasRepositionedBob && gameState.isBalanced) {
+    gameState.tutorialStep = 1;
+    showInteractionFeedback("NODES BALANCED — MOVE THE LOAD", "success");
+  }
 
   const gradeMagnitude = Math.abs(gameState.loadGrade);
   const tipLimit = gradeMagnitude >= 45 ? 8.5 : gradeMagnitude >= 25 ? 11 : 16;
@@ -107,6 +113,7 @@ function update(deltaTime) {
 
   if (gameState.loadProgress === 1 && gameState.isBalanced && !gameState.isTipped) {
     gameState.isComplete = true;
+    gameState.tutorialStep = 2;
     gameState.inputDirection = 0;
     gameState.loadDirection = 0;
     gameState.tiltVelocity = 0;
@@ -136,6 +143,7 @@ function moveNode(index, requestedPosition) {
   }
 
   gameState.bobPositions[index] = position;
+  gameState.hasRepositionedBob = true;
   gameState.selectedNode = index;
   if (position !== requestedPosition) {
     showInteractionFeedback(`NODE ${index + 1} AT RAIL STOP`, "warning");
@@ -842,7 +850,9 @@ function resetGame() {
   gameState.isTippingRisk = false;
   gameState.isTipped = false;
   gameState.isComplete = false;
-  gameState.bobPositions = [0.3, 0.7];
+  gameState.bobPositions = [0.24, 0.76];
+  gameState.hasRepositionedBob = false;
+  gameState.tutorialStep = 0;
   gameState.selectedNode = null;
   gameState.draggedNode = null;
   gameState.activePointerId = null;
