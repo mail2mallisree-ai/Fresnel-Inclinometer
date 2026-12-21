@@ -979,7 +979,7 @@ function endPointerControl(event) {
     if (gameState.activePointerAction === "drag-node") {
       const node = gameState.draggedNode;
       gameState.draggedNode = null;
-      if (gameState.interactionFeedback !== "error" || gameState.feedbackTimer <= 0) {
+      if (!["error", "warning"].includes(gameState.interactionFeedback) || gameState.feedbackTimer <= 0) {
         showInteractionFeedback(`NODE ${node + 1} SET  ${Math.round(gameState.bobPositions[node] * 100)}%`, "success");
       }
       canvas.style.cursor = "grab";
