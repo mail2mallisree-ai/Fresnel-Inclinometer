@@ -20,6 +20,12 @@ const gameState = {
   activePointerId: null
 };
 
+const SWITCHBACK_ROUTE = [
+  [0.055, 0.91], [0.25, 0.91], [0.34, 0.84], [0.18, 0.84],
+  [0.16, 0.77], [0.39, 0.77], [0.49, 0.70], [0.29, 0.70],
+  [0.32, 0.64], [0.56, 0.64], [0.64, 0.585], [0.70, 0.585]
+];
+
 let previousFrameTime = 0;
 
 function resizeCanvas() {
@@ -36,16 +42,87 @@ function resizeCanvas() {
 function update(deltaTime) {
   gameState.elapsedTime += deltaTime;
   gameState.frameCount += 1;
-  const targetVelocity = gameState.inputDirection * 18;
-  gameState.tiltVelocity += (targetVelocity - gameState.tiltVelocity) * Math.min(1, deltaTime * 8);
-  gameState.tiltAngle = Math.max(-25, Math.min(25, gameState.tiltAngle + gameState.tiltVelocity * deltaTime));
 
-  if (Math.abs(gameState.tiltAngle) === 25) {
+  if (!gameState.isTipped && !gameState.isComplete && gameState.loadDirection !== 0) {
+    gameState.loadProgress = Math.max(0, Math.min(1, gameState.loadProgress + gameState.loadDirection * deltaTime * 0.1));
+  }
+
+  const routePosition = getRoutePosition(gameState.loadProgress);
+  gameState.routePosition = routePosition;
+  gameState.loadGrade = routePosition.gradeDegrees;
+  gameState.loadImbalance = gameState.loadProgress * 2 - gameState.loadGrade * 0.14;
+
+  const targetVelocity = gameState.isTipped || gameState.isComplete
+    ? 0
+    : gameState.inputDirection * 18;
+  gameState.tiltVelocity += (targetVelocity - gameState.tiltVelocity) * Math.min(1, deltaTime * 8);
+  gameState.balanceAdjustment = Math.max(-25, Math.min(25, gameState.balanceAdjustment + gameState.tiltVelocity * deltaTime));
+  gameState.tiltAngle = gameState.balanceAdjustment + gameState.loadImbalance;
+  gameState.nodeReadings = [gameState.tiltAngle + 0.15, gameState.tiltAngle - 0.15];
+  gameState.isBalanced = gameState.nodeReadings.every(reading => Math.abs(reading) <= 1.15);
+  gameState.isUnbalanced = Math.abs(gameState.tiltAngle) > 3.5;
+
+  const gradeMagnitude = Math.abs(gameState.loadGrade);
+  const tipLimit = gradeMagnitude >= 45 ? 8.5 : gradeMagnitude >= 25 ? 11 : 16;
+  if (!gameState.isTipped && Math.abs(gameState.tiltAngle) > tipLimit) {
+    gameState.tippingTime += deltaTime;
+  } else {
+    gameState.tippingTime = 0;
+  }
+
+  if (gameState.tippingTime >= 0.65) {
+    gameState.isTipped = true;
+    gameState.inputDirection = 0;
+    gameState.loadDirection = 0;
     gameState.tiltVelocity = 0;
   }
 
-  gameState.nodeReadings = [gameState.tiltAngle + 0.15, gameState.tiltAngle - 0.15];
-  gameState.isBalanced = gameState.nodeReadings.every(reading => Math.abs(reading) <= 1.15);
+  if (gameState.loadProgress === 1 && gameState.isBalanced && !gameState.isTipped) {
+    gameState.isComplete = true;
+    gameState.inputDirection = 0;
+    gameState.loadDirection = 0;
+    gameState.tiltVelocity = 0;
+  }
+
+  if (Math.abs(gameState.balanceAdjustment) === 25) {
+    gameState.tiltVelocity = 0;
+  }
+}
+
+function getRoutePosition(progress) {
+  const routeLengths = [];
+  let totalLength = 0;
+
+  for (let index = 0; index < SWITCHBACK_ROUTE.length - 1; index += 1) {
+    const start = SWITCHBACK_ROUTE[index];
+    const end = SWITCHBACK_ROUTE[index + 1];
+    const dx = (end[0] - start[0]) * gameState.width;
+    const dy = (end[1] - start[1]) * gameState.height;
+    const length = Math.hypot(dx, dy);
+    routeLengths.push(length);
+    totalLength += length;
+  }
+
+  let remaining = Math.max(0, Math.min(1, progress)) * totalLength;
+  for (let index = 0; index < routeLengths.length; index += 1) {
+    const start = SWITCHBACK_ROUTE[index];
+    const end = SWITCHBACK_ROUTE[index + 1];
+    const length = routeLengths[index];
+    if (remaining <= length || index === routeLengths.length - 1) {
+      const ratio = length === 0 ? 0 : Math.min(1, remaining / length);
+      const dx = (end[0] - start[0]) * gameState.width;
+      const dy = (end[1] - start[1]) * gameState.height;
+      return {
+        x: (start[0] + (end[0] - start[0]) * ratio) * gameState.width,
+        y: (start[1] + (end[1] - start[1]) * ratio) * gameState.height,
+        angle: Math.atan2(dy, dx),
+        gradeDegrees: Math.atan2(-dy, Math.abs(dx)) * 180 / Math.PI
+      };
+    }
+    remaining -= length;
+  }
+
+  return { x: 0, y: 0, angle: 0, gradeDegrees: 0 };
 }
 
 function drawPolygon(points, fillStyle, strokeStyle, lineWidth = 1) {
