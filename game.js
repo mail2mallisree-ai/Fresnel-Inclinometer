@@ -92,6 +92,7 @@ const LEVEL_TWO_CHECKPOINTS = [
 ];
 
 const FOG_CHALLENGE_DURATION = 4;
+const FOG_FIRST_WAVE_DELAY = 7;
 const FOG_WAVE_INTERVAL = 13;
 const FOG_OVERWHELM_LIMIT = 3;
 const LEVEL_TWO_NODE_SENSITIVITY = 7;
@@ -1260,6 +1261,14 @@ function resetGame() {
   gameState.windTime = 0;
   gameState.windActive = false;
   gameState.windDirection = 1;
+  gameState.fogTime = 0;
+  gameState.fogChallengeActive = false;
+  gameState.fogChallengeTimer = 0;
+  gameState.fogNextWaveAt = FOG_FIRST_WAVE_DELAY;
+  gameState.fogChallengeCount = 0;
+  gameState.fogTargets = [];
+  gameState.fogRefractionOffsets = [];
+  gameState.fogOverwhelm = 0;
   gameState.timePenalty = 0;
   gameState.lastCheckpoint = LEVEL_TWO_CHECKPOINTS[0];
   gameState.tippingTime = 0;
