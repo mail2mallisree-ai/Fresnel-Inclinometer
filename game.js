@@ -264,6 +264,45 @@ function collectToken(token) {
   return true;
 }
 
+function spritesCollide(first, second) {
+  const radius = first.radius + second.radius;
+  const dx = first.x - second.x;
+  const dy = first.y - second.y;
+  return dx * dx + dy * dy <= radius * radius;
+}
+
+function getGameUnit() {
+  return Math.min(
+    Math.max(gameState.width / 1000, Math.min(gameState.height / 700, gameState.width / 500)),
+    gameState.height / 560
+  );
+}
+
+function getTokenSprite(token) {
+  return {
+    x: token.x * gameState.width,
+    y: token.y * gameState.height,
+    radius: Math.max(6, getGameUnit() * 7)
+  };
+}
+
+function getTokenInteractionSprite(token) {
+  return {
+    ...getTokenSprite(token),
+    radius: Math.max(14, gameState.width * 0.015)
+  };
+}
+
+function getCartSprite(position) {
+  const tokenRadius = Math.max(6, getGameUnit() * 7);
+  const pickupDistance = Math.max(48, gameState.width * 0.045);
+  return {
+    x: position.x,
+    y: position.y,
+    radius: Math.max(40, pickupDistance - tokenRadius)
+  };
+}
+
 function isTokenCollectable(token) {
   if (token.state === "recovery" || token.state === "checkpoint") {
     return true;
@@ -273,10 +312,7 @@ function isTokenCollectable(token) {
   }
 
   const cart = gameState.routePosition || getRoutePosition(gameState.loadProgress);
-  const tokenX = token.x * gameState.width;
-  const tokenY = token.y * gameState.height;
-  const reach = Math.max(48, gameState.width * 0.045);
-  return Math.hypot(cart.x - tokenX, cart.y - tokenY) <= reach;
+  return spritesCollide(getCartSprite(cart), getTokenSprite(token));
 }
 
 function update(deltaTime) {
@@ -317,9 +353,16 @@ function update(deltaTime) {
     (gameState.fogChallengeActive ? gameState.fogRefractionOffsets[index] || 0 : 0)
   );
   const balanceTolerance = gameState.level === 2 ? 1 : 1.15;
+  const wasBalanced = gameState.isBalanced;
   gameState.isBalanced = gameState.nodeReadings.every(reading => Math.abs(reading) <= balanceTolerance);
   gameState.isUnbalanced = Math.abs(gameState.tiltAngle) > 3.5;
   gameState.feedbackTimer = Math.max(0, gameState.feedbackTimer - deltaTime);
+  if (gameState.isBalanced !== wasBalanced) {
+    showInteractionFeedback(
+      gameState.isBalanced ? "INCLINOMETER BALANCED" : "INSTRUMENT OUT OF BALANCE",
+      gameState.isBalanced ? "success" : "warning"
+    );
+  }
   const nodesNearZero = gameState.nodeReadings.every(reading => Math.abs(reading) <= 0.85);
   if (gameState.tutorialStep === 0 && gameState.hasRepositionedBob && nodesNearZero) {
     gameState.tutorialStep = 1;
@@ -1129,7 +1172,12 @@ function drawInclinometer(unit) {
     context.beginPath();
     context.arc(node.x - unit, node.y + bobLength - unit * 5, unit * 1.5, 0, Math.PI * 2);
     context.fill();
-    gameState.dragTargets.push({ index, x: node.x, y: node.y + bobLength });
+    gameState.dragTargets.push({
+      index,
+      x: node.x,
+      y: node.y + bobLength,
+      radius: Math.max(14, gameState.width * 0.015)
+    });
   }
 
   if (gameState.level === 2 && gameState.fogChallengeActive) {
@@ -1434,6 +1482,7 @@ canvas.addEventListener("pointerdown", event => {
   const bounds = canvas.getBoundingClientRect();
   const x = event.clientX - bounds.left;
   const y = event.clientY - bounds.top;
+  const pointer = { x, y, radius: 0 };
   const button = gameState.controlButtons.find(control =>
     x >= control.x && x <= control.x + control.width &&
     y >= control.y && y <= control.y + control.height
@@ -1471,10 +1520,9 @@ canvas.addEventListener("pointerdown", event => {
     return;
   }
 
-  const hitRadius = Math.max(14, gameState.width * 0.015);
   const token = gameState.tokens.find(item =>
     (item.state === "ledge" || item.state === "recovery" || item.state === "checkpoint") &&
-    Math.hypot(x - item.x * gameState.width, y - item.y * gameState.height) <= hitRadius
+    spritesCollide(pointer, getTokenInteractionSprite(item))
   );
   if (token) {
     event.preventDefault();
@@ -1483,7 +1531,7 @@ canvas.addEventListener("pointerdown", event => {
   }
 
   const target = gameState.dragTargets.find(node =>
-    Math.hypot(x - node.x, y - node.y) <= hitRadius
+    spritesCollide(pointer, node)
   );
   if (!target) {
     return;
@@ -1514,13 +1562,13 @@ canvas.addEventListener("pointermove", event => {
     return;
   }
 
-  const hitRadius = Math.max(14, gameState.width * 0.015);
+  const pointer = { x, y, radius: 0 };
   const hoveringNode = gameState.dragTargets.some(node =>
-    Math.hypot(x - node.x, y - node.y) <= hitRadius
+    spritesCollide(pointer, node)
   );
   const hoveringToken = gameState.tokens.some(token =>
     (token.state === "ledge" || token.state === "recovery" || token.state === "checkpoint") &&
-    Math.hypot(x - token.x * gameState.width, y - token.y * gameState.height) <= hitRadius
+    spritesCollide(pointer, getTokenInteractionSprite(token))
   );
   canvas.style.cursor = hoveringToken ? "pointer" : hoveringNode ? "grab" : "default";
 });
