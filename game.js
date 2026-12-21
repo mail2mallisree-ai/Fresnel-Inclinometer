@@ -130,7 +130,8 @@ function updateWindTokens(deltaTime) {
 
   for (const token of gameState.tokens) {
     if (token.state === "ledge" && gameState.windActive) {
-      token.x += gameState.windDirection * deltaTime * 0.06;
+      const gustSpeed = gameState.windDirection > 0 ? 0.06 : 0.09;
+      token.x += gameState.windDirection * deltaTime * gustSpeed;
       if (token.x <= token.ledgeLeft || token.x >= token.ledgeRight) {
         token.state = "falling";
         token.fallVelocity = 0;
@@ -731,7 +732,7 @@ function drawLevelCard(unit) {
   const tutorialLines = gameState.level === 2
     ? gameState.isComplete
       ? ["LEVEL 2 CLEAR — ALL TOKENS SECURED.", `TIME ${Math.ceil(gameState.levelTime + gameState.timePenalty)}s  ·  PENALTY +${gameState.timePenalty}s`]
-      : ["Balance all 3 nodes (select with 1–3).", "Collect 2 tokens: click one or press E."]
+      : ["Balance all 3 nodes (select with 1–3).", "Move near a token; click it or press E."]
     : gameState.isComplete
       ? ["LEVEL 1 CLEAR — PRESS 2 FOR LEVEL 2.", "Press R to replay Level 1."]
       : gameState.tutorialStep === 0
