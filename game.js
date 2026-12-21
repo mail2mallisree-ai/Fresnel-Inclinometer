@@ -130,13 +130,28 @@ function getRoutePosition(progress) {
         x: (start[0] + (end[0] - start[0]) * ratio) * gameState.width,
         y: (start[1] + (end[1] - start[1]) * ratio) * gameState.height,
         angle: Math.atan2(dy, dx),
-        gradeDegrees: Math.atan2(-dy, Math.abs(dx)) * 180 / Math.PI
+        gradeDegrees: Math.atan2(-dy, Math.abs(dx)) * 180 / Math.PI,
+        segmentIndex: index
       };
     }
     remaining -= length;
   }
 
-  return { x: 0, y: 0, angle: 0, gradeDegrees: 0 };
+  return { x: 0, y: 0, angle: 0, gradeDegrees: 0, segmentIndex: 0 };
+}
+
+function getUpcomingGrade(segmentIndex) {
+  for (let index = segmentIndex + 1; index < SWITCHBACK_ROUTE.length - 1; index += 1) {
+    const start = SWITCHBACK_ROUTE[index];
+    const end = SWITCHBACK_ROUTE[index + 1];
+    const dx = (end[0] - start[0]) * gameState.width;
+    const dy = (end[1] - start[1]) * gameState.height;
+    const grade = Math.atan2(-dy, Math.abs(dx)) * 180 / Math.PI;
+    if (Math.abs(grade) >= 18) {
+      return grade;
+    }
+  }
+  return 0;
 }
 
 function drawPolygon(points, fillStyle, strokeStyle, lineWidth = 1) {
@@ -446,6 +461,8 @@ function drawInclinometer(unit) {
   const centerY = panelY + unit * 108;
   const halfLength = panelWidth * 0.2;
   const bobLength = unit * 13;
+  const routePosition = gameState.routePosition || getRoutePosition(gameState.loadProgress);
+  const upcomingGrade = getUpcomingGrade(routePosition.segmentIndex);
   const leftNode = {
     x: centerX - halfLength * Math.cos(angle),
     y: centerY - halfLength * Math.sin(angle)
@@ -519,7 +536,7 @@ function drawInclinometer(unit) {
     ? "PRESS R TO RETRY"
     : gameState.isComplete
       ? "LOAD SECURED"
-      : `GRADE  ${Math.abs(gameState.loadGrade).toFixed(0)}°`;
+      : `GRADE  ${Math.abs(gameState.loadGrade).toFixed(0)}°  NEXT ${Math.abs(upcomingGrade).toFixed(0)}°`;
   context.fillText(gradeLabel, panelX + panelWidth - unit * 11, panelY + unit * 48);
 
   const progressX = panelX + unit * 11;
