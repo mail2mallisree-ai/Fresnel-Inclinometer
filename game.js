@@ -9,8 +9,11 @@ const gameState = {
   width: 0,
   height: 0,
   elapsedTime: 0,
+  levelTime: 0,
   frameCount: 0,
   running: true,
+  level: 1,
+  level2Unlocked: false,
   tiltAngle: 0,
   tiltVelocity: 0,
   inputDirection: 0,
@@ -31,6 +34,13 @@ const gameState = {
   loadProgress: 0,
   loadGrade: 0,
   loadImbalance: 0,
+  tokens: [],
+  tokensCollected: 0,
+  windTime: 0,
+  windActive: false,
+  windDirection: 1,
+  timePenalty: 0,
+  lastCheckpoint: { progress: 0, x: 0.26, y: 0.84 },
   tippingTime: 0,
   isTippingRisk: false,
   isTipped: false,
@@ -47,6 +57,31 @@ const SWITCHBACK_ROUTE = [
   [0.32, 0.64], [0.56, 0.64], [0.64, 0.585], [0.70, 0.585]
 ];
 
+const LEVEL_TWO_ROUTE = [
+  [0.055, 0.91], [0.25, 0.91], [0.34, 0.86], [0.18, 0.86],
+  [0.16, 0.79], [0.39, 0.79], [0.43, 0.75], [0.24, 0.75],
+  [0.22, 0.68], [0.45, 0.68], [0.50, 0.63], [0.30, 0.63],
+  [0.28, 0.56], [0.52, 0.56], [0.59, 0.51], [0.40, 0.51],
+  [0.39, 0.44], [0.62, 0.44], [0.69, 0.39]
+];
+
+const LEVEL_TWO_LEDGES = [
+  [0.18, 0.84, 0.16, true], [0.16, 0.77, 0.23, false],
+  [0.29, 0.70, 0.20, true], [0.32, 0.64, 0.24, false],
+  [0.22, 0.56, 0.18, false], [0.42, 0.52, 0.16, true]
+];
+
+const LEVEL_ONE_LEDGES = [
+  [0.18, 0.84, 0.16, true], [0.16, 0.77, 0.23, true],
+  [0.29, 0.70, 0.20, true], [0.32, 0.64, 0.24, true]
+];
+
+const LEVEL_TWO_CHECKPOINTS = [
+  { progress: 0, x: 0.26, y: 0.84 },
+  { progress: 0.36, x: 0.39, y: 0.70 },
+  { progress: 0.72, x: 0.50, y: 0.52 }
+];
+
 let previousFrameTime = 0;
 
 function resizeCanvas() {
@@ -60,22 +95,104 @@ function resizeCanvas() {
   context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
 }
 
+function getActiveRoute() {
+  return gameState.level === 2 ? LEVEL_TWO_ROUTE : SWITCHBACK_ROUTE;
+}
+
+function getActiveLedges() {
+  return gameState.level === 2 ? LEVEL_TWO_LEDGES : LEVEL_ONE_LEDGES;
+}
+
+function createLevelTwoTokens() {
+  return [
+    { id: 1, x: 0.37, y: 0.77, ledgeLeft: 0.16, ledgeRight: 0.39, state: "ledge", fallVelocity: 0, recoveryTime: 0 },
+    { id: 2, x: 0.34, y: 0.64, ledgeLeft: 0.32, ledgeRight: 0.56, state: "ledge", fallVelocity: 0, recoveryTime: 0 }
+  ];
+}
+
+function updateWindTokens(deltaTime) {
+  if (gameState.level !== 2) {
+    gameState.windActive = false;
+    return;
+  }
+
+  gameState.windTime += deltaTime;
+  const gustCycle = Math.floor(gameState.windTime / 9);
+  const gustPhase = gameState.windTime % 9;
+  gameState.windActive = gustPhase >= 4 && gustPhase < 6.5;
+  gameState.windDirection = gustCycle % 2 === 0 ? 1 : -1;
+
+  for (const checkpoint of LEVEL_TWO_CHECKPOINTS) {
+    if (gameState.loadProgress >= checkpoint.progress) {
+      gameState.lastCheckpoint = checkpoint;
+    }
+  }
+
+  for (const token of gameState.tokens) {
+    if (token.state === "ledge" && gameState.windActive) {
+      token.x += gameState.windDirection * deltaTime * 0.06;
+      if (token.x <= token.ledgeLeft || token.x >= token.ledgeRight) {
+        token.state = "falling";
+        token.fallVelocity = 0;
+        token.recoveryTime = 0;
+        showInteractionFeedback(`TOKEN ${token.id} BLOWN TO RECOVERY`, "warning");
+      }
+    } else if (token.state === "falling") {
+      token.fallVelocity += deltaTime * 2.2;
+      token.y += token.fallVelocity * deltaTime;
+      if (token.y >= 0.95) {
+        token.y = 0.95;
+        token.state = "recovery";
+        token.recoveryTime = 0;
+        showInteractionFeedback(`TOKEN ${token.id} ON RECOVERY PLATFORM — PRESS E`, "info");
+      }
+    } else if (token.state === "recovery") {
+      token.recoveryTime += deltaTime;
+      if (token.recoveryTime >= 18) {
+        token.x = gameState.lastCheckpoint.x;
+        token.y = gameState.lastCheckpoint.y;
+        token.state = "ledge";
+        token.recoveryTime = 0;
+        token.fallVelocity = 0;
+        gameState.timePenalty += 5;
+        showInteractionFeedback(`TOKEN ${token.id} RECALLED — +5 SEC`, "warning");
+      }
+    }
+  }
+}
+
+function collectToken(token) {
+  if (token.state !== "ledge" && token.state !== "recovery") {
+    return false;
+  }
+
+  token.state = "collected";
+  gameState.tokensCollected += 1;
+  showInteractionFeedback(`TOKEN ${token.id} RECOVERED`, "success");
+  return true;
+}
+
 function update(deltaTime) {
   gameState.elapsedTime += deltaTime;
+  gameState.levelTime += deltaTime;
   gameState.frameCount += 1;
 
   if (!gameState.isTipped && !gameState.isComplete && gameState.loadDirection !== 0) {
     const gradeAhead = Math.abs(getRoutePosition(gameState.loadProgress).gradeDegrees);
-    const speed = gradeAhead >= 45 ? 0.035 : gradeAhead >= 18 ? 0.065 : 0.1;
+    const baseSpeed = gradeAhead >= 45 ? 0.035 : gradeAhead >= 18 ? 0.065 : 0.1;
+    const speed = baseSpeed * (gameState.level === 2 ? 0.78 : 1);
     gameState.loadProgress = Math.max(0, Math.min(1, gameState.loadProgress + gameState.loadDirection * deltaTime * speed));
   }
 
+  updateWindTokens(deltaTime);
   const routePosition = getRoutePosition(gameState.loadProgress);
   gameState.routePosition = routePosition;
   gameState.loadGrade = routePosition.gradeDegrees;
-  const averageBobPosition = (gameState.bobPositions[0] + gameState.bobPositions[1]) / 2;
+  const averageBobPosition = gameState.bobPositions.reduce((sum, position) => sum + position, 0) / gameState.bobPositions.length;
   const bobImbalance = (averageBobPosition - 0.5) * 8;
-  gameState.loadImbalance = gameState.loadProgress * 2 - gameState.loadGrade * 0.2 + bobImbalance;
+  gameState.loadImbalance = gameState.level === 2
+    ? gameState.loadProgress * 2.7 - gameState.loadGrade * 0.25 + bobImbalance * 1.4
+    : gameState.loadProgress * 2 - gameState.loadGrade * 0.2 + bobImbalance;
 
   const targetVelocity = gameState.isTipped || gameState.isComplete
     ? 0
@@ -83,11 +200,12 @@ function update(deltaTime) {
   gameState.tiltVelocity += (targetVelocity - gameState.tiltVelocity) * Math.min(1, deltaTime * 8);
   gameState.balanceAdjustment = Math.max(-25, Math.min(25, gameState.balanceAdjustment + gameState.tiltVelocity * deltaTime));
   gameState.tiltAngle = gameState.balanceAdjustment + gameState.loadImbalance;
-  gameState.nodeReadings = [
-    gameState.tiltAngle + (gameState.bobPositions[0] - 0.5) * 5,
-    gameState.tiltAngle + (gameState.bobPositions[1] - 0.5) * 5
-  ];
-  gameState.isBalanced = gameState.nodeReadings.every(reading => Math.abs(reading) <= 1.15);
+  const nodeSensitivity = gameState.level === 2 ? 7 : 5;
+  gameState.nodeReadings = gameState.bobPositions.map(position =>
+    gameState.tiltAngle + (position - 0.5) * nodeSensitivity
+  );
+  const balanceTolerance = gameState.level === 2 ? 1 : 1.15;
+  gameState.isBalanced = gameState.nodeReadings.every(reading => Math.abs(reading) <= balanceTolerance);
   gameState.isUnbalanced = Math.abs(gameState.tiltAngle) > 3.5;
   gameState.feedbackTimer = Math.max(0, gameState.feedbackTimer - deltaTime);
   const nodesNearZero = gameState.nodeReadings.every(reading => Math.abs(reading) <= 0.85);
@@ -97,7 +215,8 @@ function update(deltaTime) {
   }
 
   const gradeMagnitude = Math.abs(gameState.loadGrade);
-  const tipLimit = gradeMagnitude >= 45 ? 8.5 : gradeMagnitude >= 25 ? 11 : 16;
+  const baseTipLimit = gradeMagnitude >= 45 ? 8.5 : gradeMagnitude >= 25 ? 11 : 16;
+  const tipLimit = baseTipLimit * (gameState.level === 2 ? 0.78 : 1);
   gameState.isTippingRisk = Math.abs(gameState.tiltAngle) > tipLimit * 0.72;
   if (!gameState.isTipped && gameState.loadDirection !== 0 && Math.abs(gameState.tiltAngle) > tipLimit) {
     gameState.tippingTime += deltaTime;
@@ -105,16 +224,20 @@ function update(deltaTime) {
     gameState.tippingTime = 0;
   }
 
-  if (gameState.tippingTime >= 0.65) {
+  if (gameState.tippingTime >= (gameState.level === 2 ? 0.5 : 0.65)) {
     gameState.isTipped = true;
     gameState.inputDirection = 0;
     gameState.loadDirection = 0;
     gameState.tiltVelocity = 0;
   }
 
-  if (gameState.loadProgress === 1 && gameState.isBalanced && !gameState.isTipped) {
+  const allTokensCollected = gameState.level !== 2 || gameState.tokensCollected === gameState.tokens.length;
+  if (gameState.loadProgress === 1 && gameState.isBalanced && !gameState.isTipped && allTokensCollected) {
     gameState.isComplete = true;
-    gameState.tutorialStep = 2;
+    if (gameState.level === 1) {
+      gameState.level2Unlocked = true;
+      gameState.tutorialStep = 2;
+    }
     gameState.inputDirection = 0;
     gameState.loadDirection = 0;
     gameState.tiltVelocity = 0;
