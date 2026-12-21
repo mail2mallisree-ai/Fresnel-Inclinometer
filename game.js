@@ -923,33 +923,49 @@ function drawLevelCard(unit) {
   const showAdvanceButton = gameState.level === 1 && gameState.isComplete && gameState.level2Unlocked;
   const cardHeight = cardScale * (showAdvanceButton ? 110 : 86);
   gameState.levelAdvanceTarget = null;
-  const tutorialLines = gameState.level === 2
-    ? gameState.isComplete
-      ? ["LEVEL 2 CLEAR — ALL TOKENS SECURED.", `TIME ${Math.ceil(gameState.levelTime + gameState.timePenalty)}s  ·  PENALTY +${gameState.timePenalty}s`]
+  const tutorialLines = gameState.isTipped
+    ? ["LOAD TIPPED — GRADE FAILED.", `PRESS R TO RETRY LEVEL ${gameState.level}.`]
+    : gameState.level === 2
+      ? gameState.isComplete
+        ? ["LEVEL 2 CLEAR — ALL TOKENS SECURED.", `TIME ${Math.ceil(gameState.levelTime + gameState.timePenalty)}s  ·  PENALTY +${gameState.timePenalty}s`]
       : gameState.fogChallengeActive
         ? ["FOG WAVE — MATCH ALL THREE MARKS.", `ALIGN IN ${Math.ceil(gameState.fogChallengeTimer)}s · METER ${gameState.fogOverwhelm}/3`]
         : ["Balance all 3 nodes (select with 1–3).", "Move near a token; click it or press E."]
-    : gameState.isComplete
-      ? ["LEVEL 1 CLEAR.", "Tap the button or press 2 to continue."]
-      : gameState.tutorialStep === 0
-        ? ["Drag both bobs inward until near zero.", "Keys: select 1/2, nudge with ,/."]
-        : gameState.tutorialStep === 1
-          ? ["Hold W/↑ to move cargo up the grade.", "Use A/D or ←/→ to keep readings green."]
-          : ["Cargo delivered safely — level clear.", "No fog or wind hazards in this level."];
+      : gameState.isComplete
+        ? ["LEVEL 1 CLEAR — GRADE COMPLETE.", "Tap the button or press 2 to continue."]
+        : gameState.tutorialStep === 0
+          ? ["Drag both bobs inward until near zero.", "Keys: select 1/2, nudge with ,/."]
+          : gameState.tutorialStep === 1
+            ? ["Hold W/↑ to move cargo up the grade.", "Use A/D or ←/→ to keep readings green."]
+            : ["Cargo delivered safely — level clear.", "No fog or wind hazards in this level."];
 
   context.save();
   context.fillStyle = "rgba(24, 55, 59, 0.9)";
   context.fillRect(cardX, cardY, cardWidth, cardHeight);
-  context.strokeStyle = "rgba(239, 207, 131, 0.8)";
+  context.strokeStyle = gameState.isTipped
+    ? "rgba(255, 125, 108, 0.9)"
+    : gameState.isComplete
+      ? "rgba(125, 213, 155, 0.9)"
+      : "rgba(239, 207, 131, 0.8)";
   context.lineWidth = Math.max(1, unit);
   context.strokeRect(cardX, cardY, cardWidth, cardHeight);
 
   context.textAlign = "left";
   context.textBaseline = "middle";
-  context.fillStyle = "#efcf83";
+  context.fillStyle = gameState.isTipped
+    ? "#ff9d87"
+    : gameState.isComplete
+      ? "#9bd5a9"
+      : "#efcf83";
   context.font = `800 ${Math.max(8, cardScale * 9)}px system-ui, sans-serif`;
   context.fillText(
-    gameState.level === 2 ? "LEVEL 2  ·  REFRACTION CHALLENGE" : "LEVEL 1  ·  FIRST LIGHT",
+    gameState.isTipped
+      ? `LEVEL ${gameState.level}  ·  GRADE FAILED`
+      : gameState.isComplete
+        ? `LEVEL ${gameState.level}  ·  COMPLETE`
+        : gameState.level === 2
+          ? "LEVEL 2  ·  REFRACTION CHALLENGE"
+          : "LEVEL 1  ·  FIRST LIGHT",
     cardX + cardScale * 10,
     cardY + cardScale * 12
   );

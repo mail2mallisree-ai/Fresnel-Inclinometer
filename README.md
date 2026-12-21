@@ -14,6 +14,12 @@ Drag either plumb-bob to reposition it along the instrument. Keyboard users can
 press **1/2** to select a node and **,/.** to move its bob. The bobs cannot pass
 the rail stops or overlap.
 
+The HUD shows node balance, load progress, grade, and the active level. It gives
+success or warning feedback when the instrument moves into or out of balance.
+The cart collects ledge tokens on sprite contact; click or press **E** to recover
+tokens on the lower platform. A tipped load fails the grade; press **R** to retry.
+Completing the route displays the clear state.
+
 Completing Level 1 unlocks Level 2; tap **Enter Level 2** or press **2** on the clear screen.
 Level 2 adds a third movable node (select nodes with **1–3**, nudge with **,/.**),
 a longer and steeper switchback, and periodic wind gusts that can blow two tokens
