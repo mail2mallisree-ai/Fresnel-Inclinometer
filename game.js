@@ -180,6 +180,70 @@ function updateWindTokens(deltaTime) {
   }
 }
 
+function updateSeaFog(deltaTime) {
+  if (gameState.level !== 2 || gameState.isTipped || gameState.isComplete) {
+    gameState.fogChallengeActive = false;
+    gameState.fogChallengeTimer = 0;
+    gameState.fogRefractionOffsets = [];
+    return;
+  }
+
+  gameState.fogTime += deltaTime;
+  if (!gameState.fogChallengeActive && gameState.fogTime >= gameState.fogNextWaveAt) {
+    const patternIndex = gameState.fogChallengeCount % FOG_TARGET_PATTERNS.length;
+    gameState.fogTargets = [...FOG_TARGET_PATTERNS[patternIndex]];
+    gameState.fogRefractionOffsets = gameState.bobPositions.map((position, index) =>
+      (position - gameState.fogTargets[index]) * 6
+    );
+    gameState.fogChallengeActive = true;
+    gameState.fogChallengeTimer = FOG_CHALLENGE_DURATION;
+    gameState.fogChallengeCount += 1;
+    gameState.loadDirection = 0;
+    showInteractionFeedback("SEA FOG — ALIGN ALL THREE NODES", "warning");
+  }
+
+  if (!gameState.fogChallengeActive) {
+    return;
+  }
+
+  const targetsMatched = gameState.bobPositions.every((position, index) =>
+    Math.abs(position - gameState.fogTargets[index]) <= 0.025
+  );
+  if (targetsMatched) {
+    gameState.fogChallengeActive = false;
+    gameState.fogChallengeTimer = 0;
+    gameState.fogRefractionOffsets = [];
+    gameState.fogOverwhelm = Math.max(0, gameState.fogOverwhelm - 1);
+    gameState.fogNextWaveAt = gameState.fogTime + FOG_WAVE_INTERVAL;
+    showInteractionFeedback("REFRACTION CLEARED — NODES STABLE", "success");
+    return;
+  }
+
+  gameState.fogChallengeTimer = Math.max(0, gameState.fogChallengeTimer - deltaTime);
+  if (gameState.fogChallengeTimer > 0) {
+    return;
+  }
+
+  gameState.fogChallengeActive = false;
+  gameState.fogRefractionOffsets = [];
+  gameState.fogOverwhelm += 1;
+  gameState.fogNextWaveAt = gameState.fogTime + FOG_WAVE_INTERVAL;
+  if (gameState.fogOverwhelm >= FOG_OVERWHELM_LIMIT) {
+    gameState.loadProgress = gameState.lastCheckpoint.progress;
+    gameState.loadDirection = 0;
+    gameState.inputDirection = 0;
+    gameState.balanceAdjustment = 0;
+    gameState.tiltVelocity = 0;
+    gameState.tippingTime = 0;
+    gameState.timePenalty += 10;
+    gameState.fogOverwhelm = 0;
+    showInteractionFeedback("FOG OVERWHELM — CHECKPOINT RESET, +10 SEC", "warning");
+    return;
+  }
+
+  showInteractionFeedback(`FOG PRESSURE ${gameState.fogOverwhelm}/${FOG_OVERWHELM_LIMIT}`, "warning");
+}
+
 function collectToken(token) {
   if (!isTokenCollectable(token)) {
     showInteractionFeedback("MOVE THE LOAD CLOSER TO THE TOKEN", "warning");
