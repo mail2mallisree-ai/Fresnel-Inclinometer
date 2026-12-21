@@ -151,7 +151,7 @@ function updateWindTokens(deltaTime) {
       if (token.recoveryTime >= 18) {
         token.x = gameState.lastCheckpoint.x;
         token.y = gameState.lastCheckpoint.y;
-        token.state = "ledge";
+        token.state = "checkpoint";
         token.recoveryTime = 0;
         token.fallVelocity = 0;
         gameState.timePenalty += 5;
@@ -162,7 +162,8 @@ function updateWindTokens(deltaTime) {
 }
 
 function collectToken(token) {
-  if (token.state !== "ledge" && token.state !== "recovery") {
+  if (!isTokenCollectable(token)) {
+    showInteractionFeedback("MOVE THE LOAD CLOSER TO THE TOKEN", "warning");
     return false;
   }
 
@@ -170,6 +171,21 @@ function collectToken(token) {
   gameState.tokensCollected += 1;
   showInteractionFeedback(`TOKEN ${token.id} RECOVERED`, "success");
   return true;
+}
+
+function isTokenCollectable(token) {
+  if (token.state === "recovery" || token.state === "checkpoint") {
+    return true;
+  }
+  if (token.state !== "ledge") {
+    return false;
+  }
+
+  const cart = gameState.routePosition || getRoutePosition(gameState.loadProgress);
+  const tokenX = token.x * gameState.width;
+  const tokenY = token.y * gameState.height;
+  const reach = Math.max(48, gameState.width * 0.045);
+  return Math.hypot(cart.x - tokenX, cart.y - tokenY) <= reach;
 }
 
 function update(deltaTime) {
@@ -603,7 +619,7 @@ function drawLevelTwoTokens(unit) {
       }
     }
 
-    context.fillStyle = token.state === "recovery" ? "#8be0d0" : "#f4cf67";
+    context.fillStyle = token.state === "recovery" || token.state === "checkpoint" ? "#8be0d0" : "#f4cf67";
     context.strokeStyle = "#fff2bd";
     context.lineWidth = unit * 1.5;
     context.beginPath();
@@ -618,7 +634,7 @@ function drawLevelTwoTokens(unit) {
     context.font = `800 ${Math.max(7, unit * 7)}px system-ui, sans-serif`;
     context.textAlign = "center";
     context.textBaseline = "middle";
-    context.fillText(token.state === "recovery" ? "E" : `${token.id}`, x, y);
+    context.fillText(token.state === "recovery" || token.state === "checkpoint" ? "E" : `${token.id}`, x, y);
   }
   context.restore();
 }
@@ -797,7 +813,7 @@ function drawInclinometer(unit) {
   context.fillStyle = "#f3e5c4";
   context.font = `700 ${Math.max(9, unit * 10)}px system-ui, sans-serif`;
   context.fillText(
-    `${gameState.bobPositions.length}-NODE INCLINOMETER`,
+    gameState.level === 2 ? "THREE-NODE INCLINOMETER" : "TWO-NODE INCLINOMETER",
     panelX + unit * 11,
     panelY + unit * 13
   );
@@ -882,8 +898,10 @@ function drawInclinometer(unit) {
   context.font = `600 ${Math.max(8, unit * 8)}px system-ui, sans-serif`;
   gameState.nodeReadings.forEach((reading, index) => {
     const nodePosition = gameState.bobPositions[index];
-    const labelX = beamStart.x + (beamEnd.x - beamStart.x) * nodePosition;
-    context.fillText(`N${index + 1} ${reading.toFixed(1)}°`, labelX, panelY + unit * 72);
+    const labelX = gameState.level === 1
+      ? panelX + panelWidth * (index * 0.5 + 0.25)
+      : beamStart.x + (beamEnd.x - beamStart.x) * nodePosition;
+    context.fillText(`NODE ${index + 1}  ${reading.toFixed(1)}°`, labelX, panelY + unit * 72);
   });
 
   context.save();
@@ -1155,10 +1173,11 @@ window.addEventListener("keydown", event => {
     gameState.selectedNode = Number(key) - 1;
     showInteractionFeedback(`NODE ${key} SELECTED`, "info");
   } else if (key === "e" && gameState.level === 2) {
-    const token = gameState.tokens.find(item => item.state === "recovery")
-      || gameState.tokens.find(item => item.state === "ledge");
+    const token = gameState.tokens.find(item => isTokenCollectable(item));
     if (token) {
       collectToken(token);
+    } else if (gameState.tokens.some(item => item.state === "ledge")) {
+      showInteractionFeedback("MOVE THE LOAD CLOSER TO A TOKEN", "warning");
     } else {
       showInteractionFeedback("NO TOKEN READY TO RECOVER", "info");
     }
@@ -1234,6 +1253,16 @@ canvas.addEventListener("pointerdown", event => {
   }
 
   const hitRadius = Math.max(14, gameState.width * 0.015);
+  const token = gameState.tokens.find(item =>
+    (item.state === "ledge" || item.state === "recovery" || item.state === "checkpoint") &&
+    Math.hypot(x - item.x * gameState.width, y - item.y * gameState.height) <= hitRadius
+  );
+  if (token) {
+    event.preventDefault();
+    collectToken(token);
+    return;
+  }
+
   const target = gameState.dragTargets.find(node =>
     Math.hypot(x - node.x, y - node.y) <= hitRadius
   );
@@ -1270,7 +1299,11 @@ canvas.addEventListener("pointermove", event => {
   const hoveringNode = gameState.dragTargets.some(node =>
     Math.hypot(x - node.x, y - node.y) <= hitRadius
   );
-  canvas.style.cursor = hoveringNode ? "grab" : "default";
+  const hoveringToken = gameState.tokens.some(token =>
+    (token.state === "ledge" || token.state === "recovery" || token.state === "checkpoint") &&
+    Math.hypot(x - token.x * gameState.width, y - token.y * gameState.height) <= hitRadius
+  );
+  canvas.style.cursor = hoveringToken ? "pointer" : hoveringNode ? "grab" : "default";
 });
 function endPointerControl(event) {
   if (gameState.activePointerId === event.pointerId) {
