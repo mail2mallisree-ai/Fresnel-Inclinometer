@@ -285,7 +285,10 @@ function drawTitleCard(unit) {
 
 function render() {
   const { width, height } = gameState;
-  const unit = Math.min(width / 1000, height / 560);
+  const unit = Math.min(
+    Math.max(width / 1000, Math.min(height / 700, width / 500)),
+    height / 560
+  );
   const sky = context.createLinearGradient(0, 0, 0, height);
   sky.addColorStop(0, "#83c7c3");
   sky.addColorStop(0.58, "#f2c99b");
