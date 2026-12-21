@@ -15,9 +15,10 @@ press **1/2** to select a node and **,/.** to move its bob. The bobs cannot pass
 the rail stops or overlap.
 
 Completing Level 1 unlocks Level 2; tap **Enter Level 2** or press **2** on the clear screen.
-Level 2 adds a third movable node, a longer and steeper switchback, and periodic
-wind gusts that can blow two tokens off unguarded ledges. Move the cart near a
-token and click it or press **E** to collect it. Fallen tokens land on a lower
-recovery platform; after 18 seconds there, an uncollected token returns to the
+Level 2 adds a third movable node (select nodes with **1–3**, nudge with **,/.**),
+a longer and steeper switchback, and periodic wind gusts that can blow two tokens
+off unguarded ledges. Move the cart near a token and click it or press **E** to
+collect it. Fallen tokens land on a lower recovery platform; after 18 seconds there,
+an uncollected token returns to the
 latest checkpoint and adds five seconds to the clear time. Collect both tokens
 and complete the grade to clear Level 2. Press **R** to retry the current level.
