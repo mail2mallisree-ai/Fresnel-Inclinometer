@@ -1187,6 +1187,7 @@ function resetGame() {
   gameState.routePosition = null;
   gameState.dragTargets = [];
   gameState.controlButtons = [];
+  gameState.levelAdvanceTarget = null;
   gameState.hasRepositionedBob = false;
   gameState.tutorialStep = 0;
   gameState.selectedNode = null;
