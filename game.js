@@ -90,7 +90,8 @@ function update(deltaTime) {
   gameState.isBalanced = gameState.nodeReadings.every(reading => Math.abs(reading) <= 1.15);
   gameState.isUnbalanced = Math.abs(gameState.tiltAngle) > 3.5;
   gameState.feedbackTimer = Math.max(0, gameState.feedbackTimer - deltaTime);
-  if (gameState.tutorialStep === 0 && gameState.hasRepositionedBob && gameState.isBalanced) {
+  const nodesNearZero = gameState.nodeReadings.every(reading => Math.abs(reading) <= 0.85);
+  if (gameState.tutorialStep === 0 && gameState.hasRepositionedBob && nodesNearZero) {
     gameState.tutorialStep = 1;
     showInteractionFeedback("NODES BALANCED — MOVE THE LOAD", "success");
   }
@@ -511,7 +512,7 @@ function drawLevelOneCard(unit) {
   const cardWidth = Math.min(gameState.width * 0.68, unit * 360);
   const cardHeight = unit * 86;
   const tutorialLines = gameState.tutorialStep === 0
-    ? ["Drag bobs inward (keys: 1/2, then ,/.).", "Get both node readings into green."]
+    ? ["Drag both bobs inward until near zero.", "Keys: select 1/2, nudge with ,/."]
     : gameState.tutorialStep === 1
       ? ["Hold W/↑ to move cargo up the grade.", "Use A/D or ←/→ to keep readings green."]
       : ["Cargo delivered safely — level clear.", "No fog or wind hazards in this level."];
