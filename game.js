@@ -529,10 +529,6 @@ function drawInclinometer(unit) {
   };
   gameState.beamStart = beamStart;
   gameState.beamEnd = beamEnd;
-  gameState.dragTargets = [
-    { index: 0, x: leftNode.x, y: leftNode.y + bobLength },
-    { index: 1, x: rightNode.x, y: rightNode.y + bobLength }
-  ];
   const buttonHeight = Math.max(unit * 24, 22);
   const buttonGap = unit * 5;
   const buttonWidth = (panelWidth - unit * 28 - buttonGap) / 2;
@@ -846,6 +842,11 @@ function resetGame() {
   gameState.isTippingRisk = false;
   gameState.isTipped = false;
   gameState.isComplete = false;
+  gameState.bobPositions = [0.3, 0.7];
+  gameState.selectedNode = null;
+  gameState.draggedNode = null;
+  gameState.interactionMessage = "";
+  gameState.feedbackTimer = 0;
 }
 
 window.addEventListener("keydown", event => {
@@ -858,7 +859,18 @@ window.addEventListener("keydown", event => {
     return;
   }
 
-  if (key === "arrowleft" || key === "a") {
+  if (key === "1" || key === "2") {
+    gameState.selectedNode = Number(key) - 1;
+    showInteractionFeedback(`NODE ${key} SELECTED`, "info");
+  } else if (key === "," || key === ".") {
+    event.preventDefault();
+    if (gameState.selectedNode === null) {
+      showInteractionFeedback("SELECT NODE 1 OR 2 FIRST", "warning");
+    } else {
+      const step = key === "," ? -0.04 : 0.04;
+      moveNode(gameState.selectedNode, gameState.bobPositions[gameState.selectedNode] + step);
+    }
+  } else if (key === "arrowleft" || key === "a") {
     event.preventDefault();
     gameState.inputDirection = -1;
   } else if (key === "arrowright" || key === "d") {
@@ -888,6 +900,7 @@ window.addEventListener("keyup", event => {
 window.addEventListener("blur", () => {
   gameState.inputDirection = 0;
   gameState.loadDirection = 0;
+  gameState.draggedNode = null;
   gameState.activePointerId = null;
   gameState.activePointerAction = null;
 });
@@ -900,27 +913,73 @@ canvas.addEventListener("pointerdown", event => {
     y >= control.y && y <= control.y + control.height
   );
 
-  if (!button) {
+  if (gameState.isTipped || gameState.isComplete) {
+    if (!button) {
+      showInteractionFeedback("PRESS R TO RESTART", "warning");
+    }
     return;
   }
 
-  if (gameState.isTipped || gameState.isComplete) {
+  if (button) {
+    event.preventDefault();
+    if (button.action === "balance") {
+      gameState.inputDirection = button.direction;
+    } else {
+      gameState.loadDirection = button.direction;
+    }
+    gameState.activePointerId = event.pointerId;
+    gameState.activePointerAction = button.action;
+    canvas.setPointerCapture(event.pointerId);
+    return;
+  }
+
+  const hitRadius = Math.max(14, gameState.width * 0.015);
+  const target = gameState.dragTargets.find(node =>
+    Math.hypot(x - node.x, y - node.y) <= hitRadius
+  );
+  if (!target) {
     return;
   }
 
   event.preventDefault();
-  if (button.action === "balance") {
-    gameState.inputDirection = button.direction;
-  } else {
-    gameState.loadDirection = button.direction;
-  }
+  gameState.draggedNode = target.index;
+  gameState.selectedNode = target.index;
   gameState.activePointerId = event.pointerId;
-  gameState.activePointerAction = button.action;
+  gameState.activePointerAction = "drag-node";
+  canvas.style.cursor = "grabbing";
+  showInteractionFeedback(`DRAGGING NODE ${target.index + 1}`, "info");
   canvas.setPointerCapture(event.pointerId);
+});
+canvas.addEventListener("pointermove", event => {
+  const bounds = canvas.getBoundingClientRect();
+  const x = event.clientX - bounds.left;
+  const y = event.clientY - bounds.top;
+
+  if (gameState.activePointerId === event.pointerId && gameState.activePointerAction === "drag-node") {
+    const start = gameState.beamStart;
+    const end = gameState.beamEnd;
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const lengthSquared = dx * dx + dy * dy;
+    const requestedPosition = ((x - start.x) * dx + (y - start.y) * dy) / lengthSquared;
+    moveNode(gameState.draggedNode, requestedPosition);
+    return;
+  }
+
+  const hitRadius = Math.max(14, gameState.width * 0.015);
+  const hoveringNode = gameState.dragTargets.some(node =>
+    Math.hypot(x - node.x, y - node.y) <= hitRadius
+  );
+  canvas.style.cursor = hoveringNode ? "grab" : "default";
 });
 function endPointerControl(event) {
   if (gameState.activePointerId === event.pointerId) {
-    if (gameState.activePointerAction === "balance") {
+    if (gameState.activePointerAction === "drag-node") {
+      const node = gameState.draggedNode;
+      gameState.draggedNode = null;
+      showInteractionFeedback(`NODE ${node + 1} SET  ${Math.round(gameState.bobPositions[node] * 100)}%`, "success");
+      canvas.style.cursor = "grab";
+    } else if (gameState.activePointerAction === "balance") {
       gameState.inputDirection = 0;
     } else {
       gameState.loadDirection = 0;
